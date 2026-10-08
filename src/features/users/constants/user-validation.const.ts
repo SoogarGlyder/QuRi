@@ -10,3 +10,7 @@ export const USER_FIELD_LIMIT = {
   STUDENT_CLASS_MAX_LENGTH: 50,
   SCHEDULE_TEXT_MAX_LENGTH: 100,
 } as const;
+
+export const USER_REGISTRATION_LIMIT = {
+  MAX_BULK_STUDENTS: 200,
+} as const;

@@ -1,6 +1,6 @@
 import {
   BRANCH_CONFIG,
-  QUANTUM_BRANCHES,
+  isBranchId,
   type BranchId,
 } from "@/features/users/constants/branch.const";
 
@@ -18,11 +18,8 @@ interface ResolveBranchInput {
 
 export function findBranchIdByParticipantId(participantId: string): BranchId | null {
   const branchPrefix = participantId.slice(0, BRANCH_CONFIG.CODE_LENGTH);
-  const matchedBranch = Object.values(QUANTUM_BRANCHES).find(
-    (branch) => branch.id === branchPrefix,
-  );
 
-  return matchedBranch?.id ?? null;
+  return isBranchId(branchPrefix) ? branchPrefix : null;
 }
 
 /**

@@ -1,44 +1,78 @@
 export const BRANCH_CONFIG = {
+  /** Panjang awalan Nomor Peserta yang menandakan cabang. Harus sama dengan panjang semua BRANCH_ID. */
   CODE_LENGTH: 6,
 } as const;
 
-export const QUANTUM_BRANCHES = {
+/** Sumber tunggal kode cabang. */
+export const BRANCH_ID = {
+  CPT: "010101",
+  KBY: "010401",
+  PTK: "010402",
+  KYP: "010501",
+  CENTER: "000000",
+} as const;
+
+export type BranchKey = keyof typeof BRANCH_ID;
+export type BranchId = (typeof BRANCH_ID)[BranchKey];
+
+export interface Coordinates {
+  readonly lat: number;
+  readonly lng: number;
+}
+
+export interface Branch {
+  readonly id: BranchId;
+  readonly name: string;
+  readonly address: string;
+  readonly contact: string | null;
+  readonly coordinates: Coordinates | null;
+}
+
+/** Bertipe `Record<BranchKey, Branch>`: menambah ID tanpa entri di sini menjadi error compile. */
+export const QUANTUM_BRANCHES: Readonly<Record<BranchKey, Branch>> = {
   CPT: {
-    id: "010101",
+    id: BRANCH_ID.CPT,
     name: "Cempaka Putih",
     address: "Jalan Cempaka Putih Tengah XV No.05",
     contact: "021 2169 0016 | 0896 9612 9658",
-    coordinates: null as { readonly lat: number; readonly lng: number } | null,
+    coordinates: null,
   },
   KBY: {
-    id: "010401",
+    id: BRANCH_ID.KBY,
     name: "Kebayoran Lama",
     address: "Jalan Delman Kencana I No.4",
     contact: "0851 8799 9947",
-    coordinates: null as { readonly lat: number; readonly lng: number } | null,
+    coordinates: null,
   },
   PTK: {
-    id: "010402",
+    id: BRANCH_ID.PTK,
     name: "Petukangan Selatan",
     address: "Jalan Kemajuan No.15",
     contact: "021 7376 247 | 0896 0980 2204",
-    coordinates: null as { readonly lat: number; readonly lng: number } | null,
+    coordinates: null,
   },
   KYP: {
-    id: "010501",
+    id: BRANCH_ID.KYP,
     name: "Kayu Putih",
     address: "Jalan Angkur No.18",
     contact: "021 29833002 | 0812 8968 4856",
-    coordinates: null as { readonly lat: number; readonly lng: number } | null,
+    coordinates: null,
   },
   CENTER: {
-    id: "000000",
+    id: BRANCH_ID.CENTER,
     name: "Super Admin Pusat",
     address: "Kantor Pusat Quantum Research",
     contact: null,
-    coordinates: null as { readonly lat: number; readonly lng: number } | null,
+    coordinates: null,
   },
-} as const;
+};
 
-export type BranchId = typeof QUANTUM_BRANCHES[keyof typeof QUANTUM_BRANCHES]["id"];
-export type Branch = typeof QUANTUM_BRANCHES[keyof typeof QUANTUM_BRANCHES];
+const BRANCH_ID_SET: ReadonlySet<string> = new Set<string>(Object.values(BRANCH_ID));
+
+export function isBranchId(value: string): value is BranchId {
+  return BRANCH_ID_SET.has(value);
+}
+
+export function findBranchById(id: string): Branch | null {
+  return Object.values(QUANTUM_BRANCHES).find((branch) => branch.id === id) ?? null;
+}

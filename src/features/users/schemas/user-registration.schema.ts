@@ -18,7 +18,7 @@ function buildRequiredTextSchema(label: string, maxLength: number) {
     .max(maxLength, `${label} maksimal ${maxLength} karakter.`);
 }
 
-const usernameSchema = z
+export const usernameSchema = z
   .string()
   .trim()
   .toLowerCase()
@@ -36,7 +36,7 @@ const participantIdSchema = z
   .min(1, "Nomor Peserta wajib diisi.")
   .max(USER_FIELD_LIMIT.PARTICIPANT_ID_MAX_LENGTH, "Nomor Peserta terlalu panjang.");
 
-const phoneNumberSchema = z
+export const phoneNumberSchema = z
   .string()
   .trim()
   .max(USER_FIELD_LIMIT.PHONE_NUMBER_MAX_LENGTH, "Nomor HP terlalu panjang.")

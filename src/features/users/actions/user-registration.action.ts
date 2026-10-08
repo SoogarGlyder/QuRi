@@ -31,7 +31,9 @@ import {
   type RegistrationActor,
   type SkippedRow,
 } from "@/features/users/services/user-registration.service";
-import { SYSTEM_MESSAGE, UI_CONFIG } from "@/shared/constants/ui.const";
+import { SYSTEM_MESSAGE } from "@/shared/constants/ui.const";
+import { USER_REGISTRATION_LIMIT } from "@/features/users/constants/user-validation.const";
+
 
 const logger = createLogger("user-registration.action");
 
@@ -164,9 +166,9 @@ export async function registerStudentsInBulk(
 
   const rawRows: readonly unknown[] = input;
 
-  if (rawRows.length > UI_CONFIG.MAX_BULK_STUDENT) {
+  if (rawRows.length > USER_REGISTRATION_LIMIT.MAX_BULK_STUDENTS) {
     return responseUtil.error(
-      `Maksimal ${UI_CONFIG.MAX_BULK_STUDENT} siswa per upload. Anda mencoba upload ${rawRows.length}.`,
+      `Maksimal ${USER_REGISTRATION_LIMIT.MAX_BULK_STUDENTS} siswa per upload. Anda mencoba upload ${rawRows.length}.`,
       null,
       ERROR_CODE.PAYLOAD_TOO_LARGE,
     );

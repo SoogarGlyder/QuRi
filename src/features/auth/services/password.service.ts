@@ -5,6 +5,7 @@ import { randomBytes } from "node:crypto";
 import { AUTH_CONFIG } from "@/core/config/auth.const";
 import { createLogger, serializeError } from "@/core/lib/logger";
 import { PasswordHashingError } from "@/features/auth/errors/auth.error";
+import { PASSWORD_POLICY } from "@/features/auth/constants/password-policy.const";
 
 const logger = createLogger("password.service");
 
@@ -28,9 +29,7 @@ export async function hashPassword(plainPassword: string): Promise<string> {
     throw new PasswordHashingError("Password must not be empty.");
   }
 
-  if (
-    Buffer.byteLength(plainPassword, "utf8") > AUTH_CONFIG.BCRYPT_MAX_PASSWORD_BYTES
-  ) {
+  if (Buffer.byteLength(plainPassword, "utf8") > PASSWORD_POLICY.MAX_BYTES) {
     throw new PasswordHashingError("Password exceeds the maximum supported length.");
   }
 
