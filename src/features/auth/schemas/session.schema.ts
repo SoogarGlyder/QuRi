@@ -15,6 +15,8 @@ export const sessionPayloadSchema = z.object({
   role: userRoleSchema,
   rank: optionalRankSchema,
   branchCode: z.string().min(1),
+  /** Detik epoch; diisi `setIssuedAt()` saat token dibuat. Dipakai untuk mencabut sesi lama. */
+  iat: z.number().int(),
 });
 
 export type SessionPayload = z.infer<typeof sessionPayloadSchema>;

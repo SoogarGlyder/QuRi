@@ -42,7 +42,7 @@ export const phoneNumberSchema = z
   .max(USER_FIELD_LIMIT.PHONE_NUMBER_MAX_LENGTH, "Nomor HP terlalu panjang.")
   .regex(PHONE_NUMBER_PATTERN, "Format nomor HP harus diawali 08 atau 628.");
 
-const studentClassSchema = z
+export const studentClassSchema = z
   .string()
   .trim()
   .max(USER_FIELD_LIMIT.STUDENT_CLASS_MAX_LENGTH, "Kelas terlalu panjang.")
@@ -60,7 +60,7 @@ const teacherCodeSchema = z
   .transform((value) => (value ? value.toUpperCase() : null));
 
 /** Password kosong berarti "buatkan otomatis"; yang diisi harus lolos kebijakan password. */
-const optionalPasswordSchema = z
+export const optionalPasswordSchema = z
   .string()
   .trim()
   .optional()

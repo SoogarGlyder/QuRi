@@ -1,17 +1,30 @@
 import "server-only";
 import mongoose, { isValidObjectId } from "mongoose";
 import { cache } from "react";
+import type { ZodError } from "zod";
 
 import { connectToDatabase } from "@/core/infrastructure/database/mongodb";
 import { isDuplicateKeyError } from "@/core/errors/error.util";
 import { createLogger } from "@/core/lib/logger";
-import { USER_ROLE, type UserRole, type UserStatus } from "@/features/users/constants/users.const";
+import type { BranchFilter } from "@/features/auth/services/access-policy.service";
+import {
+  USER_ROLE,
+  type TeacherRank,
+  type UserRole,
+  type UserStatus,
+} from "@/features/users/constants/users.const";
 import User from "@/features/users/models/user.model";
 import {
+  adminListItemSchema,
   authSnapshotSchema,
   loginCandidateSchema,
+  managedAccountSchema,
+  teacherListItemSchema,
+  type AdminListItem,
   type AuthSnapshot,
   type LoginCandidate,
+  type ManagedAccount,
+  type TeacherListItem,
 } from "@/features/users/schemas/user-record.schema";
 
 const logger = createLogger("user.repository");
@@ -29,16 +42,60 @@ export interface NewUserRecord {
   readonly branchCode: string;
   readonly studentClass: string | null;
   readonly teacherCode: string | null;
+  readonly rank?: TeacherRank | undefined;
+  readonly isTutor?: boolean | undefined;
+  readonly assignedClasses?: readonly string[] | undefined;
 }
 
 export interface ExistingIdentities {
   readonly usernames: ReadonlySet<string>;
   readonly participantIds: ReadonlySet<string>;
+  readonly teacherCodes: ReadonlySet<string>;
+}
+
+/** Semua operasi berdasarkan id wajib membawa scope: role entitas + filter cabang pelaku. */
+export interface AccountScope {
+  readonly role: UserRole;
+  readonly branchFilter: BranchFilter;
+}
+
+/** Field yang boleh diubah. `username`, `participantId`, `branchCode`, dan `role` sengaja tidak ada. */
+export interface AccountChanges {
+  readonly name?: string | undefined;
+  readonly phoneNumber?: string | undefined;
+  readonly status?: UserStatus | undefined;
+  readonly studentClass?: string | null | undefined;
+  readonly teacherCode?: string | undefined;
+  readonly rank?: TeacherRank | undefined;
+  readonly isTutor?: boolean | undefined;
+  readonly assignedClasses?: readonly string[] | undefined;
+  readonly passwordHash?: string | undefined;
 }
 
 export interface BulkInsertOutcome {
   readonly insertedCount: number;
   readonly hasConflict: boolean;
+}
+
+function listInvalidFields(error: ZodError): string[] {
+  return error.issues.map((issue) => issue.path.map(String).join("."));
+}
+
+function buildScopedFilter(scope: AccountScope, accountId: string) {
+  return { _id: accountId, role: scope.role, ...scope.branchFilter };
+}
+
+function buildUpdateSet({
+  passwordHash,
+  ...profileChanges
+}: AccountChanges): Record<string, unknown> {
+  const definedChanges = Object.fromEntries(
+    Object.entries(profileChanges).filter(([, value]) => value !== undefined),
+  );
+
+  return passwordHash === undefined
+    ? definedChanges
+    : { ...definedChanges, password: passwordHash, passwordChangedAt: new Date() };
 }
 
 function toUserDocument(record: NewUserRecord) {
@@ -53,6 +110,11 @@ function toUserDocument(record: NewUserRecord) {
     branchCode: record.branchCode,
     ...(record.studentClass !== null && { studentClass: record.studentClass }),
     ...(record.teacherCode !== null && { teacherCode: record.teacherCode }),
+    ...(record.rank !== undefined && { rank: record.rank }),
+    ...(record.isTutor !== undefined && { isTutor: record.isTutor }),
+    ...(record.assignedClasses !== undefined && {
+      assignedClasses: [...record.assignedClasses],
+    }),
   };
 }
 
@@ -73,7 +135,7 @@ export const findAuthSnapshotById = cache(
     await connectToDatabase();
 
     const userDocument = await User.findById(userId)
-      .select("role rank status branchCode assignedClasses")
+      .select("role rank status branchCode assignedClasses passwordChangedAt")
       .lean();
 
     if (!userDocument) return null;
@@ -148,24 +210,142 @@ export async function findLoginCandidates(
 export async function findExistingIdentities(input: {
   readonly usernames: readonly string[];
   readonly participantIds: readonly string[];
+  readonly teacherCodes?: readonly string[];
 }): Promise<ExistingIdentities> {
   await connectToDatabase();
 
-  // sanitizeFilter aktif: operator seperti $in WAJIB dibungkus mongoose.trusted(),
-  // jika tidak, filter diam-diam tidak pernah cocok.
+  // sanitizeFilter aktif: operator seperti $in WAJIB dibungkus mongoose.trusted().
   const userDocuments = await User.find({
     $or: [
       { username: mongoose.trusted({ $in: [...input.usernames] }) },
       { participantId: mongoose.trusted({ $in: [...input.participantIds] }) },
+      { teacherCode: mongoose.trusted({ $in: [...(input.teacherCodes ?? [])] }) },
     ],
   })
-    .select("username participantId")
+    .select("username participantId teacherCode")
     .lean();
 
   return {
     usernames: new Set(userDocuments.map((userDocument) => userDocument.username)),
     participantIds: new Set(userDocuments.map((userDocument) => userDocument.participantId)),
+    teacherCodes: new Set(
+      userDocuments.flatMap((userDocument) =>
+        userDocument.teacherCode ? [userDocument.teacherCode] : [],
+      ),
+    ),
   };
+}
+
+export async function findAccountInScope(
+  scope: AccountScope,
+  accountId: string,
+): Promise<ManagedAccount | null> {
+  if (!isValidObjectId(accountId)) return null;
+
+  await connectToDatabase();
+
+  const userDocument = await User.findOne(buildScopedFilter(scope, accountId))
+    .select("name role rank status branchCode")
+    .lean();
+  if (!userDocument) return null;
+
+  const parsedAccount = managedAccountSchema.safeParse({
+    ...userDocument,
+    id: userDocument._id.toString(),
+  });
+  if (!parsedAccount.success) {
+    logger.error("Managed account document is invalid.", {
+      accountId,
+      invalidFields: listInvalidFields(parsedAccount.error),
+    });
+    return null;
+  }
+
+  return parsedAccount.data;
+}
+
+/** `true` bila akun ada di scope dan diperbarui. Validator schema ikut dijalankan. */
+export async function updateAccountInScope(
+  scope: AccountScope,
+  accountId: string,
+  changes: AccountChanges,
+): Promise<boolean> {
+  if (!isValidObjectId(accountId)) return false;
+
+  await connectToDatabase();
+
+  const result = await User.updateOne(
+    buildScopedFilter(scope, accountId),
+    { $set: buildUpdateSet(changes) },
+    { runValidators: true },
+  );
+
+  return result.matchedCount > 0;
+}
+
+export async function deleteAccountInScope(
+  scope: AccountScope,
+  accountId: string,
+): Promise<boolean> {
+  if (!isValidObjectId(accountId)) return false;
+
+  await connectToDatabase();
+
+  const result = await User.deleteOne(buildScopedFilter(scope, accountId));
+
+  return result.deletedCount > 0;
+}
+
+export async function findTeachers(
+  branchFilter: BranchFilter,
+): Promise<readonly TeacherListItem[]> {
+  await connectToDatabase();
+
+  const userDocuments = await User.find({ role: USER_ROLE.TEACHER.id, ...branchFilter })
+    .select("name username phoneNumber teacherCode rank status branchCode")
+    .sort({ name: 1 })
+    .lean();
+
+  return userDocuments.flatMap((userDocument) => {
+    const parsedItem = teacherListItemSchema.safeParse({
+      ...userDocument,
+      id: userDocument._id.toString(),
+    });
+    if (!parsedItem.success) {
+      logger.error("Teacher document is invalid.", {
+        userId: userDocument._id.toString(),
+        invalidFields: listInvalidFields(parsedItem.error),
+      });
+      return [];
+    }
+
+    return [parsedItem.data];
+  });
+}
+
+export async function findAdmins(): Promise<readonly AdminListItem[]> {
+  await connectToDatabase();
+
+  const userDocuments = await User.find({ role: USER_ROLE.ADMIN.id })
+    .select("name username phoneNumber rank status branchCode")
+    .sort({ name: 1 })
+    .lean();
+
+  return userDocuments.flatMap((userDocument) => {
+    const parsedItem = adminListItemSchema.safeParse({
+      ...userDocument,
+      id: userDocument._id.toString(),
+    });
+    if (!parsedItem.success) {
+      logger.error("Admin document is invalid.", {
+        userId: userDocument._id.toString(),
+        invalidFields: listInvalidFields(parsedItem.error),
+      });
+      return [];
+    }
+
+    return [parsedItem.data];
+  });
 }
 
 /** Melempar error E11000 bila username, nomor peserta, atau kode pengajar sudah ada. */

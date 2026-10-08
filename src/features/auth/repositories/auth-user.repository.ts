@@ -20,7 +20,7 @@ export const findAuthSnapshotById = cache(
     await connectToDatabase();
 
     const userDocument = await User.findById(userId)
-      .select("role rank status branchCode assignedClasses")
+      .select("role rank status branchCode assignedClasses passwordChangedAt")
       .lean();
 
     if (!userDocument) return null;

@@ -1,0 +1,4 @@
+export const PARTICIPANT_ID = {
+  SUFFIX_DIGITS: 6,
+  MAX_GENERATION_ATTEMPTS: 5,
+} as const;

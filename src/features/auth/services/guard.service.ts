@@ -42,9 +42,15 @@ const getAuthContext = cache(async (): Promise<AuthContext | null> => {
 
   const snapshot = await findAuthSnapshotById(session.userId);
 
-  if (!snapshot || snapshot.status !== USER_STATUS.ACTIVE) {
-    logger.warn("Rejected a valid session of a missing or inactive user.", {
+  const isSessionRevoked =
+    snapshot !== null &&
+    snapshot.passwordChangedAt !== undefined &&
+    session.iat < Math.floor(snapshot.passwordChangedAt.getTime() / 1000);
+
+  if (!snapshot || snapshot.status !== USER_STATUS.ACTIVE || isSessionRevoked) {
+    logger.warn("Rejected a valid session of a missing, inactive, or revoked user.", {
       userId: session.userId,
+      isSessionRevoked,
     });
     return null;
   }

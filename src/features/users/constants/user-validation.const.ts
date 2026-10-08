@@ -13,4 +13,5 @@ export const USER_FIELD_LIMIT = {
 
 export const USER_REGISTRATION_LIMIT = {
   MAX_BULK_STUDENTS: 200,
+  MAX_BULK_TEACHERS: 200,
 } as const;

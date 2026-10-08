@@ -32,6 +32,7 @@ export interface IUser extends Document {
   readonly participantId: string;
   readonly username: string;
   password?: string;
+  passwordChangedAt: Date | null;
   phoneNumber: string;
   role: UserRole;
   status: UserStatus;
@@ -64,6 +65,7 @@ const userSchema = new Schema<IUser>(
       match: [USERNAME_PATTERN, "Format username tidak valid."],
     },
     password: { type: String, required: true, select: false },
+    passwordChangedAt: { type: Date, default: null },
     phoneNumber: {
       type: String,
       required: true,

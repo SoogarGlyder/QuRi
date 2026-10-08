@@ -13,6 +13,10 @@ export const authSnapshotSchema = z.object({
   status: userStatusSchema,
   branchCode: z.string().min(1),
   assignedClasses: z.array(z.string()).default([]),
+  passwordChangedAt: z
+    .date()
+    .nullish()
+    .transform((value) => value ?? undefined),
 });
 export type AuthSnapshot = z.infer<typeof authSnapshotSchema>;
 
@@ -26,3 +30,29 @@ export const loginCandidateSchema = z.object({
   passwordHash: z.string().min(1),
 });
 export type LoginCandidate = z.infer<typeof loginCandidateSchema>;
+
+export const managedAccountSchema = z.object({
+  id: z.string().min(1),
+  name: z.string(),
+  role: userRoleSchema,
+  rank: optionalRankSchema,
+  status: userStatusSchema,
+  branchCode: z.string().min(1),
+});
+export type ManagedAccount = z.infer<typeof managedAccountSchema>;
+
+export const teacherListItemSchema = managedAccountSchema.extend({
+  username: z.string(),
+  phoneNumber: z.string(),
+  teacherCode: z
+    .string()
+    .nullish()
+    .transform((value) => value ?? null),
+});
+export type TeacherListItem = z.infer<typeof teacherListItemSchema>;
+
+export const adminListItemSchema = managedAccountSchema.extend({
+  username: z.string(),
+  phoneNumber: z.string(),
+});
+export type AdminListItem = z.infer<typeof adminListItemSchema>;

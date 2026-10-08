@@ -23,3 +23,13 @@ export function isDuplicateKeyError(error: unknown): boolean {
     error.code === 11000
   );
 }
+
+export function getDuplicateKeyField(error: unknown): string | null {
+  if (!isDuplicateKeyError(error)) return null;
+  if (typeof error !== "object" || error === null || !("keyPattern" in error)) return null;
+
+  const { keyPattern } = error;
+  if (typeof keyPattern !== "object" || keyPattern === null) return null;
+
+  return Object.keys(keyPattern)[0] ?? null;
+}
