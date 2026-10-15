@@ -13,6 +13,7 @@ import {
 import { buildSessionBranchCodes } from "@/features/attendance/constants/legacy-data.const";
 import {
   closeStaleOngoingSessions,
+  countDistinctConsultationSubjectsOfDay,
   createClassSession,
   createConsultationSession,
   findClassSession,
@@ -36,7 +37,7 @@ import {
 } from "@/features/attendance/services/scan-policy.service";
 import type { AuthContext } from "@/features/auth/services/guard.service";
 import { GAMIFICATION } from "@/features/gamification/constants/gamification.const";
-import { awardExperience, recordMissionEvent } from "@/features/gamification";
+import { awardExperience, recordMissionEvent, type MissionEvent } from "@/features/gamification";
 import { findScheduleForAttendance } from "@/features/schedule";
 import {
   findActiveTeacherInBranch,
@@ -93,6 +94,15 @@ function checkLocation(context: ScanContext): ScanOutcome | null {
   return result.ok ? null : reject(result.reason, result.detail);
 }
 
+function recordMission(context: ScanContext, event: MissionEvent): Promise<number> {
+  return recordMissionEvent({
+    studentId: context.student.userId,
+    branchCode: context.student.branchCode,
+    dateKey: context.todayKey,
+    event,
+  });
+}
+
 // ---------------------------------------------------------------------------
 // Kelas
 // ---------------------------------------------------------------------------
@@ -136,13 +146,13 @@ async function checkInClass(context: ScanContext, scheduleId: string): Promise<S
   });
   if (creation.status === "duplicate") return reject("ALREADY_CHECKED_IN");
 
-  await recordMissionEvent(student.userId, todayKey, { kind: "arrived", at: now });
+  await recordMission(context, { kind: "arrived", at: now });
 
   return { status: "class_checked_in", lateMinutes };
 }
 
 async function checkOutClass(context: ScanContext, session: StoredSession): Promise<ScanOutcome> {
-  const { student, now, todayKey } = context;
+  const { student, now } = context;
 
   if (calculateElapsedMinutes(session.startTime, now) < ATTENDANCE_CONFIG.MIN_VALID_STUDY_MINUTES) {
     return reject("TOO_SHORT", String(ATTENDANCE_CONFIG.MIN_VALID_STUDY_MINUTES));
@@ -158,7 +168,7 @@ async function checkOutClass(context: ScanContext, session: StoredSession): Prom
   if (!wasTransitioned) return reject("ALREADY_COMPLETED");
 
   await awardExperience({ userId: student.userId, amount: earnedExp, sessionId: session.id });
-  await recordMissionEvent(student.userId, todayKey, { kind: "class_attended" });
+  await recordMission(context, { kind: "class_attended" });
 
   return { status: "class_checked_out", earnedExp };
 }
@@ -181,7 +191,7 @@ async function handleClassScan(context: ScanContext): Promise<ScanOutcome> {
 // ---------------------------------------------------------------------------
 
 async function startConsultation(context: ScanContext): Promise<ScanOutcome> {
-  const { student, profile, input, now, todayKey } = context;
+  const { student, profile, input, now } = context;
 
   if (input.selectedSubject === undefined) return reject("SUBJECT_REQUIRED");
   if (input.selectedTeacher === undefined) return reject("TEACHER_REQUIRED");
@@ -206,7 +216,7 @@ async function startConsultation(context: ScanContext): Promise<ScanOutcome> {
   });
   if (creation.status === "duplicate") return reject("CONSULTATION_ONGOING");
 
-  await recordMissionEvent(student.userId, todayKey, { kind: "arrived", at: now });
+  await recordMission(context, { kind: "arrived", at: now });
 
   return { status: "consultation_started", subjectName: input.selectedSubject };
 }
@@ -226,7 +236,7 @@ async function finishConsultation(
   context: ScanContext,
   session: StoredSession,
 ): Promise<ScanOutcome> {
-  const { student, now, todayKey, dayRange, branchCodes } = context;
+  const { student, now, dayRange, branchCodes } = context;
   const elapsedMinutes = calculateElapsedMinutes(session.startTime, now);
 
   if (elapsedMinutes < ATTENDANCE_CONFIG.MIN_VALID_CONSULTATION) {
@@ -263,10 +273,16 @@ async function finishConsultation(
     amount: credit.grantedExp,
     sessionId: session.id,
   });
-  await recordMissionEvent(student.userId, todayKey, {
+  const distinctSubjectCount = await countDistinctConsultationSubjectsOfDay({
+    studentId: student.userId,
+    branchCodes,
+    range: dayRange,
+  });
+  await recordMission(context, {
     kind: "consultation_finished",
     durationMinutes: credit.countedMinutes,
     endedAt: now,
+    distinctSubjectCount,
   });
 
   return {

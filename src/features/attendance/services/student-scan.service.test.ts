@@ -18,6 +18,7 @@ import { USER_ROLE } from "@/features/users/constants/users.const";
 
 const mocks = vi.hoisted(() => ({
   closeStaleOngoingSessions: vi.fn(),
+  countDistinctConsultationSubjectsOfDay: vi.fn(),
   findClassSession: vi.fn(),
   createClassSession: vi.fn(),
   findOngoingConsultation: vi.fn(),
@@ -38,6 +39,7 @@ vi.mock("@/core/observability/logger", () => ({
 }));
 vi.mock("@/features/attendance/repositories/study-session.repository", () => ({
   closeStaleOngoingSessions: mocks.closeStaleOngoingSessions,
+  countDistinctConsultationSubjectsOfDay: mocks.countDistinctConsultationSubjectsOfDay,
   findClassSession: mocks.findClassSession,
   createClassSession: mocks.createClassSession,
   findOngoingConsultation: mocks.findOngoingConsultation,
@@ -120,10 +122,15 @@ function minutesAfter(date: Date, minutes: number): Date {
   return new Date(date.getTime() + minutes * 60_000);
 }
 
+function missionCall(event: unknown) {
+  return { studentId: STUDENT.userId, branchCode: BRANCH, dateKey: TODAY_KEY, event };
+}
+
 describe("processAttendanceScan", () => {
   beforeEach(() => {
     vi.resetAllMocks();
     mocks.closeStaleOngoingSessions.mockResolvedValue(0);
+    mocks.countDistinctConsultationSubjectsOfDay.mockResolvedValue(1);
     mocks.findStudentProfileById.mockResolvedValue({ name: "Budi", studentClass: "10-1" });
     mocks.verifyClassQr.mockReturnValue({ status: "valid", scheduleId: SCHEDULE_ID });
     mocks.verifyAttendanceLocation.mockReturnValue({ ok: true });
@@ -196,10 +203,9 @@ describe("processAttendanceScan", () => {
         lateMinutes: 5,
         startTime: NOW,
       });
-      expect(mocks.recordMissionEvent).toHaveBeenCalledWith(STUDENT.userId, TODAY_KEY, {
-        kind: "arrived",
-        at: NOW,
-      });
+      expect(mocks.recordMissionEvent).toHaveBeenCalledWith(
+        missionCall({ kind: "arrived", at: NOW }),
+      );
     });
 
     it("rejects an unknown schedule", async () => {
@@ -312,9 +318,9 @@ describe("processAttendanceScan", () => {
         amount: GAMIFICATION.EXP.CLASS_ATTENDANCE,
         sessionId: "session-1",
       });
-      expect(mocks.recordMissionEvent).toHaveBeenCalledWith(STUDENT.userId, TODAY_KEY, {
-        kind: "class_attended",
-      });
+      expect(mocks.recordMissionEvent).toHaveBeenCalledWith(
+        missionCall({ kind: "class_attended" }),
+      );
     });
 
     it("requires the minimum study time, to the minute", async () => {
@@ -383,10 +389,9 @@ describe("processAttendanceScan", () => {
         companionTeacherName: null,
         startTime: NOW,
       });
-      expect(mocks.recordMissionEvent).toHaveBeenCalledWith(STUDENT.userId, TODAY_KEY, {
-        kind: "arrived",
-        at: NOW,
-      });
+      expect(mocks.recordMissionEvent).toHaveBeenCalledWith(
+        missionCall({ kind: "arrived", at: NOW }),
+      );
     });
 
     it("asks for the subject first, then for the companion", async () => {
@@ -460,6 +465,7 @@ describe("processAttendanceScan", () => {
     });
 
     it("credits the elapsed time and grants the matching experience", async () => {
+      mocks.countDistinctConsultationSubjectsOfDay.mockResolvedValue(2);
       const finishedAt = minutesAfter(NOW, 45);
 
       const outcome = await processAttendanceScan(STUDENT, consultationInput(), finishedAt);
@@ -479,11 +485,14 @@ describe("processAttendanceScan", () => {
         amount: 30,
         sessionId: "session-1",
       });
-      expect(mocks.recordMissionEvent).toHaveBeenCalledWith(STUDENT.userId, TODAY_KEY, {
-        kind: "consultation_finished",
-        durationMinutes: 45,
-        endedAt: finishedAt,
-      });
+      expect(mocks.recordMissionEvent).toHaveBeenCalledWith(
+        missionCall({
+          kind: "consultation_finished",
+          durationMinutes: 45,
+          endedAt: finishedAt,
+          distinctSubjectCount: 2,
+        }),
+      );
     });
 
     it("caps an abnormally long session and says so in the notes", async () => {

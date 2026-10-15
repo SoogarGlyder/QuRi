@@ -350,3 +350,28 @@ export async function findConsultationHistoryPage(
     totalCount,
   };
 }
+
+export async function countDistinctConsultationSubjectsOfDay(input: {
+  readonly studentId: string;
+  readonly branchCodes: readonly string[];
+  readonly range: DateRange;
+}): Promise<number> {
+  await connectToDatabase();
+
+  const rawTotals = await StudySession.aggregate<unknown>([
+    {
+      $match: {
+        branchCode: { $in: [...input.branchCodes] },
+        studentId: toObjectId(input.studentId),
+        sessionType: SESSION_TYPE.CONSULTATION,
+        status: SESSION_STATUS.COMPLETED.id,
+        startTime: { $gte: input.range.start, $lte: input.range.end },
+        subjectName: { $type: "string" },
+      },
+    },
+    { $group: { _id: "$subjectName" } },
+    { $count: "total" },
+  ]);
+
+  return totalsSchema.parse(rawTotals)[0]?.total ?? 0;
+}

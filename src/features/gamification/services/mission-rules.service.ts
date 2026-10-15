@@ -11,7 +11,17 @@ export type MissionEvent =
       readonly kind: "consultation_finished";
       readonly durationMinutes: number;
       readonly endedAt: Date;
+      /** Jumlah mata pelajaran berbeda pada konsul selesai hari ini (termasuk yang baru selesai). */
+      readonly distinctSubjectCount: number;
     };
+
+const MISSION_CODE_SET: ReadonlySet<string> = new Set(
+  GAMIFICATION.MISSION_POOL.map(({ missionCode }) => missionCode),
+);
+
+export function isMissionCode(value: string): value is MissionCode {
+  return MISSION_CODE_SET.has(value);
+}
 
 export function getMissionTarget(code: MissionCode): number {
   const mission = GAMIFICATION.MISSION_POOL.find(({ missionCode }) => missionCode === code);
@@ -20,7 +30,7 @@ export function getMissionTarget(code: MissionCode): number {
   return mission.target;
 }
 
-/** Semua jam dihitung menurut zona Jakarta, bukan zona server. */
+/** Semua jam dihitung menurut zona Jakarta, bukan zona server. Setiap kode di pool harus punya pemicu di sini. */
 export function resolveAchievedMissionCodes(event: MissionEvent): readonly MissionCode[] {
   switch (event.kind) {
     case "class_attended":
@@ -38,6 +48,7 @@ export function resolveAchievedMissionCodes(event: MissionEvent): readonly Missi
           timeUtil.getJakartaHour(event.endedAt) >=
             GAMIFICATION.MISSION_RULE.NIGHT_CONSULTATION_FROM_HOUR,
         ],
+        ["MARATON_MAPEL", event.distinctSubjectCount >= getMissionTarget("MARATON_MAPEL")],
       ];
 
       return candidates.filter(([, isAchieved]) => isAchieved).map(([code]) => code);

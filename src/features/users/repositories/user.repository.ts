@@ -1,5 +1,5 @@
 import "server-only";
-import mongoose from "mongoose";
+import type { ClientSession } from "mongoose";
 import { isValidObjectId } from "@/shared/utils/validation.util";
 import { cache } from "react";
 import type { ZodError } from "zod";
@@ -478,8 +478,16 @@ export async function findActiveTeachersInBranch(
   }));
 }
 
-export async function incrementTotalExp(userId: string, amount: number): Promise<void> {
+export async function incrementTotalExp(
+  userId: string,
+  amount: number,
+  session?: ClientSession,
+): Promise<void> {
   await connectToDatabase();
 
-  await User.updateOne({ _id: userId }, { $inc: { totalExp: amount } });
+  await User.updateOne(
+    { _id: userId },
+    { $inc: { totalExp: amount } },
+    session === undefined ? {} : { session },
+  );
 }

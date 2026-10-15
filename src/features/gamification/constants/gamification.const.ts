@@ -34,6 +34,7 @@ export const GAMIFICATION = {
     "penjaga_pintu":    { name: "Penjaga Pintu",       color: "#475569" },
     "penunggang_badai": { name: "Penunggang Badai",    color: "#334155" },
   },
+  MISSION_COUNT_PER_DAY: 2,
   MISSION_POOL: [
     { missionCode: "HADIR_KELAS",   title: "Hadir kelas hari ini",             target: 1,  expBonus: 50  },
     { missionCode: "KONSUL_30",     title: "Konsul minimal 30 menit",          target: 30, expBonus: 40  },
