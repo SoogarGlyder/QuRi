@@ -266,7 +266,7 @@ export function createAdminAccount(input: AdminCreateInput): Promise<CreateOutco
 // Pembaruan akun
 // ---------------------------------------------------------------------------
 
-interface UpdateRequest {
+export interface UpdateRequest {
   readonly actor: ManagementActor;
   readonly role: UserRole;
   readonly targetId: string;
@@ -275,7 +275,7 @@ interface UpdateRequest {
   readonly findForbiddenReason?: (target: ManagedAccount) => ForbiddenReason | null;
 }
 
-async function updateAccount({
+export async function updateAccount({
   actor,
   role,
   targetId,

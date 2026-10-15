@@ -10,14 +10,16 @@ import {
 
 const FINGERPRINT_LENGTH = 12;
 
+export type ThrottleScope = "login" | "password-change";
+
 interface ReserveLoginAttemptInput {
   readonly identifier: string;
   readonly clientIp: string | null;
+  readonly scope?: ThrottleScope;
 }
 
 export interface LoginAttemptTicket {
   readonly isBlocked: boolean;
-  /** Potongan hash identifier untuk korelasi log tanpa menyimpan ID mentah. */
   readonly fingerprint: string;
   readonly identifierKey: string;
   readonly ipKey: string | null;
@@ -38,14 +40,14 @@ function buildWindowKey(scope: "id" | "ip", value: string, windowIndex: number):
  * login sukses menghapusnya. Kegagalan per-IP dihitung setelah verifikasi.
  */
 export async function reserveLoginAttempt(
-  { identifier, clientIp }: ReserveLoginAttemptInput,
+  { identifier, clientIp, scope = "login" }: ReserveLoginAttemptInput,
   nowMs: number = Date.now(),
 ): Promise<LoginAttemptTicket> {
   const windowIndex = Math.floor(nowMs / LOGIN_THROTTLE.WINDOW_MS);
   const expiresAt = new Date((windowIndex + 1) * LOGIN_THROTTLE.WINDOW_MS);
   const normalizedIdentifier = identifier.trim().toLowerCase();
 
-  const identifierKey = buildWindowKey("id", normalizedIdentifier, windowIndex);
+  const identifierKey = buildWindowKey("id", `${scope}|${normalizedIdentifier}`, windowIndex);
   const ipKey = clientIp === null ? null : buildWindowKey("ip", clientIp, windowIndex);
 
   const [attemptCount, ipFailureCount] = await Promise.all([

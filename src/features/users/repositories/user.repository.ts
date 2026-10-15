@@ -377,3 +377,13 @@ export async function createManyUsers(
     return { insertedCount: readInsertedCount(error), hasConflict: true };
   }
 }
+
+export async function findPasswordHashById(userId: string): Promise<string | null> {
+  if (!isValidObjectId(userId)) return null;
+
+  await connectToDatabase();
+
+  const userDocument = await User.findById(userId).select("+password").lean();
+
+  return userDocument?.password ?? null;
+}

@@ -11,6 +11,14 @@ import type { SessionPayload } from "@/features/auth/schemas/session.schema";
 import { getJwtSecret } from "@/features/auth/services/jwt-secret.service";
 import { verifySessionToken } from "@/features/auth/services/session-verifier.service";
 import type { TeacherRank, UserRole } from "@/features/users/constants/users.const";
+import { USER_ROLE } from "@/features/users/constants/users.const";
+
+interface SessionUserSource {
+  readonly id: string;
+  readonly role: UserRole;
+  readonly rank?: TeacherRank | undefined;
+  readonly branchCode: string;
+}
 
 const logger = createLogger("session.service");
 
@@ -80,4 +88,13 @@ export const getSession = cache(async (): Promise<SessionPayload | null> => {
 export async function destroySession(): Promise<void> {
   const cookieStore = await cookies();
   cookieStore.delete(AUTH_CONFIG.COOKIE_NAME);
+}
+
+export function toSessionUser(account: SessionUserSource): SessionUser {
+  return {
+    id: account.id,
+    role: account.role,
+    rank: account.role === USER_ROLE.TEACHER.id ? account.rank : undefined,
+    branchCode: account.branchCode,
+  };
 }

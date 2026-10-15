@@ -15,3 +15,5 @@ export const USER_REGISTRATION_LIMIT = {
   MAX_BULK_STUDENTS: 200,
   MAX_BULK_TEACHERS: 200,
 } as const;
+
+export const SAFE_NAME_PATTERN = /^[^\p{Cc}\p{Cf}]+$/u;

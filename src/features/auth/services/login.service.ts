@@ -9,8 +9,8 @@ import {
   reserveLoginAttempt,
 } from "@/features/auth/services/login-throttle.service";
 import { verifyPassword } from "@/features/auth/services/password.service";
-import type { SessionUser } from "@/features/auth/services/session.service";
-import { USER_ROLE, USER_STATUS } from "@/features/users/constants/users.const";
+import { toSessionUser, type SessionUser } from "@/features/auth/services/session.service";
+import { USER_STATUS } from "@/features/users/constants/users.const";
 import { findLoginCandidates } from "@/features/users/repositories/user.repository";
 import type { LoginCandidate } from "@/features/users/schemas/user-record.schema";
 
@@ -47,15 +47,6 @@ async function filterCandidatesByPassword(
   );
 
   return checks.filter(({ isMatch }) => isMatch).map(({ candidate }) => candidate);
-}
-
-function toSessionUser(candidate: LoginCandidate): SessionUser {
-  return {
-    id: candidate.id,
-    role: candidate.role,
-    rank: candidate.role === USER_ROLE.TEACHER.id ? candidate.rank : undefined,
-    branchCode: candidate.branchCode,
-  };
 }
 
 /**

@@ -17,6 +17,11 @@ import {
   usernameSchema,
 } from "@/features/users/schemas/user-registration.schema";
 import { isValidObjectId } from "@/shared/utils/validation.util";
+import {
+  SAFE_NAME_PATTERN,
+  USER_FIELD_LIMIT,
+  USERNAME_PATTERN,
+} from "@/features/users/constants/user-validation.const";
 
 const VALID_CLASS_OPTIONS: ReadonlySet<string> = new Set<string>(CLASS_OPTIONS);
 
@@ -33,7 +38,8 @@ const nameSchema = z
   .string()
   .trim()
   .min(1, "Nama wajib diisi.")
-  .max(USER_FIELD_LIMIT.NAME_MAX_LENGTH, `Nama maksimal ${USER_FIELD_LIMIT.NAME_MAX_LENGTH} karakter.`);
+  .max(USER_FIELD_LIMIT.NAME_MAX_LENGTH, `Nama maksimal ${USER_FIELD_LIMIT.NAME_MAX_LENGTH} karakter.`)
+  .regex(SAFE_NAME_PATTERN, "Nama mengandung karakter yang tidak diizinkan.");
 
 const requiredTeacherCodeSchema = z
   .string()
@@ -51,11 +57,11 @@ const assignedClassesSchema = z
   .array(z.string().refine((value) => VALID_CLASS_OPTIONS.has(value), { message: "Kelas tidak valid." }))
   .max(CLASS_OPTIONS.length);
 
-const optionalNameSchema = z.preprocess(blankToUndefined, nameSchema.optional());
+export const optionalNameSchema = z.preprocess(blankToUndefined, nameSchema.optional());
 const optionalStatusSchema = z.preprocess(blankToUndefined, userStatusSchema.optional());
 const optionalRankInputSchema = z.preprocess(blankToUndefined, teacherRankSchema.optional());
 const optionalBranchCodeSchema = z.preprocess(blankToUndefined, branchCodeSchema.optional());
-const optionalPhoneSchema = z.preprocess(blankToUndefined, phoneNumberSchema.optional());
+export const optionalPhoneSchema = z.preprocess(blankToUndefined, phoneNumberSchema.optional());
 
 /** `undefined` berarti tidak diubah; "" atau null mengosongkan kelas. */
 const updatableStudentClassSchema = z.union([z.undefined(), studentClassSchema]);
@@ -67,11 +73,11 @@ const optionalParticipantIdSchema = z
   .nullish()
   .transform((value) => (value ? value.toUpperCase() : undefined));
 
-function hasAnyDefinedField(data: Record<string, unknown>): boolean {
+export function hasAnyDefinedField(data: Record<string, unknown>): boolean {
   return Object.values(data).some((value) => value !== undefined);
 }
 
-const NOTHING_TO_UPDATE_ERROR = { message: "Tidak ada data yang diubah." };
+export const NOTHING_TO_UPDATE_ERROR = { message: "Tidak ada data yang diubah." };
 
 // ---- Siswa ----
 
