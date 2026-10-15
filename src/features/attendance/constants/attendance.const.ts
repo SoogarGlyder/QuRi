@@ -24,6 +24,7 @@ export const ATTENDANCE_CONFIG = {
   CONSULTATION_HISTORY_DEFAULT_DAYS:   90,
   CONSULTATION_HISTORY_PAGE_SIZE:      20,
   CONSULTATION_HISTORY_MAX_PAGE_SIZE:  50,
+  MIN_STAFF_SHIFT_MINUTES:             5,
 } as const;
 
 export const SESSION_TYPE = { 
@@ -59,6 +60,8 @@ export const BARCODE_PREFIX = {
   CONSULTATION: "QR-KONSUL",
   ADMIN:        "QR-ADMIN-STAFF",
 } as const;
+
+export const STAFF_NAME_FALLBACK = "Staf Quantum";
 
 export const SCAN_MODE = { 
   CLASS:        "kelas", 

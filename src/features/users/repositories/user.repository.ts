@@ -491,3 +491,13 @@ export async function incrementTotalExp(
     session === undefined ? {} : { session },
   );
 }
+
+export async function findUserNameById(userId: string): Promise<string | null> {
+  if (!isValidObjectId(userId)) return null;
+
+  await connectToDatabase();
+
+  const userDocument = await User.findById(userId).select("name").lean();
+
+  return userDocument?.name ?? null;
+}

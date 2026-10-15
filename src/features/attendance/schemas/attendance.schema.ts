@@ -85,3 +85,9 @@ export const consultationHistoryInputSchema = z
   .refine(({ from, to }) => from === undefined || to === undefined || from <= to, {
     message: "Tanggal awal harus sebelum tanggal akhir.",
   });
+
+  export const staffScanInputSchema = z.object({
+  qrText: z.string().trim().min(1).max(ATTENDANCE_CONFIG.MAX_QR_TEXT_LENGTH),
+  location: z.preprocess(blankToUndefined, locationReadingSchema.optional()),
+});
+export type StaffScanInput = z.infer<typeof staffScanInputSchema>;

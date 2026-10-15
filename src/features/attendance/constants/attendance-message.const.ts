@@ -74,3 +74,25 @@ export const ATTENDANCE_MESSAGE = {
   HISTORY_FAILED: "Gagal memuat riwayat konsul.",
   DELETED_STUDENT: "Siswa Terhapus",
 } as const;
+
+export const STAFF_REJECTION_MESSAGE = {
+  QR_INVALID: () => "Barcode Staf tidak valid.",
+  ALREADY_CLOCKED_IN: () => "Anda sudah Clock-In. Scan lagi untuk Clock-Out.",
+  ALREADY_CLOCKED_OUT: () => "Anda sudah melakukan Clock-Out hari ini.",
+  CLOCK_OUT_TOO_SOON: (minutes: string) =>
+    `Clock-Out baru bisa dilakukan minimal ${minutes} menit setelah Clock-In.`,
+  LOCATION_REQUIRED: SCAN_REJECTION_MESSAGE.LOCATION_REQUIRED,
+  LOCATION_INACCURATE: SCAN_REJECTION_MESSAGE.LOCATION_INACCURATE,
+  LOCATION_STALE: SCAN_REJECTION_MESSAGE.LOCATION_STALE,
+  LOCATION_OUTSIDE: SCAN_REJECTION_MESSAGE.LOCATION_OUTSIDE,
+  LOCATION_INVALID: SCAN_REJECTION_MESSAGE.LOCATION_INVALID,
+  LOCATION_NOT_CONFIGURED: SCAN_REJECTION_MESSAGE.LOCATION_NOT_CONFIGURED,
+} satisfies Record<string, (detail: string) => string>;
+
+export type StaffRejectionReason = keyof typeof STAFF_REJECTION_MESSAGE;
+
+export const STAFF_MESSAGE = {
+  SCAN_FAILED: "Gagal memproses absen pengajar.",
+  CLOCKED_IN: "Clock-In Berhasil! Selamat bertugas.",
+  CLOCKED_OUT: "Clock-Out Berhasil! Terima kasih atas kerja keras Anda hari ini.",
+} as const;
