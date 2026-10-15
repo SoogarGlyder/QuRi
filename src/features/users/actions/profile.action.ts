@@ -5,7 +5,7 @@ import {
   responseUtil,
   type ApiResponse,
 } from "@/core/api/response.util";
-import { createLogger } from "@/core/lib/logger";
+import { createLogger } from "@/core/observability/logger";
 import { SessionCreationError } from "@/features/auth/errors/auth.error";
 import {
   authorizeUser,

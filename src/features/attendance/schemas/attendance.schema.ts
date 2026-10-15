@@ -53,6 +53,8 @@ export const MANUAL_ATTENDANCE_STATUSES = [
   SESSION_STATUS.ABSENT.id,
 ] as const;
 
+export type ManualAttendanceStatus = (typeof MANUAL_ATTENDANCE_STATUSES)[number];
+
 export const manualAttendanceSchema = z.object({
   studentId: objectIdSchema,
   scheduleId: objectIdSchema,

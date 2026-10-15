@@ -5,14 +5,12 @@ import {
   CLASS_OPTIONS,
   SUBJECT_OPTIONS,
 } from "@/features/learning/constants/academic.const";
+import { SCHEDULE_LIMIT } from "@/features/schedule/constants/schedule-limit.const";
 import { QUANTUM_BRANCHES } from "@/features/users/constants/branch.const";
 import { USER_FIELD_LIMIT } from "@/features/users/constants/user-validation.const";
 import { MEDIA_CONFIG } from "@/shared/constants/media.const";
 import { TIME_PATTERN } from "@/shared/constants/time.const";
 import { isAllowedStorageUrl } from "@/shared/utils/validation.util";
-
-const MAX_BOARD_PHOTOS = 20;
-const MAX_PHOTO_URL_LENGTH = 500;
 
 // Interface disusun ulang dari skema (bagian atas file asli terpotong); cocokkan dengan aslinya.
 export interface ISchedule extends Document {
@@ -50,11 +48,11 @@ const scheduleSchema = new Schema<ISchedule>(
       maxlength: 20,
       immutable: true,
     },
-    targetClass: { type: String, required: true, enum: CLASS_OPTIONS, trim: true, immutable: true },
-    date: { type: Date, required: true, immutable: true },
-    subjectName: { type: String, required: true, enum: SUBJECT_OPTIONS, trim: true, immutable: true },
+    targetClass: { type: String, required: true, enum: CLASS_OPTIONS, trim: true },
+    date: { type: Date, required: true },
+    subjectName: { type: String, required: true, enum: SUBJECT_OPTIONS, trim: true },
     meetingNumber: { type: Number, required: true, min: 1, immutable: true },
-    teacherId: { type: Schema.Types.ObjectId, ref: DB_MODELS.USER, required: true, immutable: true },
+    teacherId: { type: Schema.Types.ObjectId, ref: DB_MODELS.USER, required: true },
     // Salinan (denormalisasi): TIDAK immutable agar user-name-sync dapat memperbaruinya.
     teacherName: { type: String, required: true, trim: true, maxlength: USER_FIELD_LIMIT.NAME_MAX_LENGTH },
     teacherCode: { type: String, required: true, trim: true, maxlength: USER_FIELD_LIMIT.TEACHER_CODE_MAX_LENGTH },
@@ -77,21 +75,21 @@ const scheduleSchema = new Schema<ISchedule>(
         {
           type: String,
           trim: true,
-          maxlength: MAX_PHOTO_URL_LENGTH,
+          maxlength: SCHEDULE_LIMIT.MAX_PHOTO_URL_LENGTH,
           validate: { validator: isOfficialStorageUrl, message: "URL foto papan tulis tidak valid." },
         },
       ],
       default: [],
       validate: {
-        validator: (photos: readonly string[]) => photos.length <= MAX_BOARD_PHOTOS,
-        message: `Maksimal ${MAX_BOARD_PHOTOS} foto papan tulis.`,
+        validator: (photos: readonly string[]) => photos.length <= SCHEDULE_LIMIT.MAX_BOARD_PHOTOS,
+        message: `Maksimal ${SCHEDULE_LIMIT.MAX_BOARD_PHOTOS} foto papan tulis.`,
       },
     },
     groupPhoto: {
       type: String,
       default: null,
       trim: true,
-      maxlength: MAX_PHOTO_URL_LENGTH,
+      maxlength: SCHEDULE_LIMIT.MAX_PHOTO_URL_LENGTH,
       validate: {
         validator: (value: string | null) => !value || isOfficialStorageUrl(value),
         message: "URL foto kelompok tidak valid.",
@@ -109,6 +107,7 @@ scheduleSchema.pre("validate", function (): void {
   }
 });
 
+scheduleSchema.index({ teacherId: 1, date: 1 });
 scheduleSchema.index({ branchCode: 1, targetClass: 1, date: 1 });
 scheduleSchema.index({ branchCode: 1, date: 1, teacherId: 1 });
 scheduleSchema.index({ branchCode: 1, teacherId: 1, date: -1 });

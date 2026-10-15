@@ -60,3 +60,27 @@ export function getAttendanceEnvConfig(): AttendanceEnvConfig {
 
   return { qrSecret: result.data.ATTENDANCE_QR_SECRET };
 }
+
+const mediaEnvSchema = z.object({
+  CLOUDINARY_CLOUD_NAME: z
+    .string()
+    .trim()
+    .transform((value) => value || undefined)
+    .optional(),
+});
+
+export interface MediaEnvConfig {
+  readonly cloudName: string | undefined;
+}
+
+export function getMediaEnvConfig(): MediaEnvConfig {
+  const result = mediaEnvSchema.safeParse(process.env);
+
+  if (!result.success) {
+    throw new EnvironmentValidationError(
+      `Invalid media environment variables. ${formatValidationIssues(result.error)}`,
+    );
+  }
+
+  return { cloudName: result.data.CLOUDINARY_CLOUD_NAME };
+}

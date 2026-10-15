@@ -1,6 +1,6 @@
 import "server-only";
 
-import { createLogger } from "@/core/lib/logger";
+import { createLogger } from "@/core/observability/logger";
 import {
   clearLoginAttempts,
   reserveLoginAttempt,

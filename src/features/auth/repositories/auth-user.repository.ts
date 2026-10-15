@@ -3,7 +3,7 @@ import { isValidObjectId } from "mongoose";
 import { cache } from "react";
 
 import { connectToDatabase } from "@/core/infrastructure/database/mongodb";
-import { createLogger } from "@/core/lib/logger";
+import { createLogger } from "@/core/observability/logger";
 import {
   authSnapshotSchema,
   type AuthSnapshot,

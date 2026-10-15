@@ -85,6 +85,11 @@ export interface CategorizedSchedules {
   readonly invalidScheduleIds: string[];
 }
 
+interface PrioritizedSession {
+  readonly status: string;
+  readonly startTime: string | Date;
+}
+
 interface AttendedIndex {
   readonly scheduleKeys: ReadonlySet<string>;
   readonly fallbackKeys: ReadonlySet<string>;
@@ -158,7 +163,10 @@ function rankSessionStatus(status: string): number {
 }
 
 /** Urut naik menurut prioritas: sesi selesai menang atas sesi berjalan, lalu yang terbaru. */
-function compareSessionPriority(first: CalculatorSession, second: CalculatorSession): number {
+export function compareSessionPriority(
+  first: PrioritizedSession,
+  second: PrioritizedSession,
+): number {
   const statusDifference = rankSessionStatus(first.status) - rankSessionStatus(second.status);
 
   return statusDifference !== 0

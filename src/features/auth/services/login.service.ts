@@ -1,6 +1,6 @@
 import "server-only";
 
-import { createLogger } from "@/core/lib/logger";
+import { createLogger } from "@/core/observability/logger";
 import { HOME_PATH_BY_ROLE } from "@/features/auth/constants/access-policy.const";
 import { resolveEffectiveRole } from "@/features/auth/services/effective-role.service";
 import {

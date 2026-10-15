@@ -1,12 +1,12 @@
 import "server-only";
-import type { ClientSession } from "mongoose";
-import { isValidObjectId } from "@/shared/utils/validation.util";
+import mongoose, { type ClientSession } from "mongoose";
+import { isValidObjectId, escapeRegex } from "@/shared/utils/validation.util";
 import { cache } from "react";
 import type { ZodError } from "zod";
 
 import { connectToDatabase } from "@/core/infrastructure/database/mongodb";
 import { isDuplicateKeyError } from "@/core/errors/error.util";
-import { createLogger } from "@/core/lib/logger";
+import { createLogger } from "@/core/observability/logger";
 import type { BranchFilter } from "@/features/auth/services/access-policy.service";
 import {
   USER_ROLE,
@@ -17,13 +17,15 @@ import {
 } from "@/features/users/constants/users.const";
 import User from "@/features/users/models/user.model";
 import {
+  ADMIN_LIST_FIELDS,
+  TEACHER_LIST_FIELDS,
   adminListItemSchema,
   authSnapshotSchema,
   loginCandidateSchema,
   managedAccountSchema,
   teacherListItemSchema,
   studentProfileSchema,
-  StudentProfile,
+  type StudentProfile,
   type AdminListItem,
   type AuthSnapshot,
   type LoginCandidate,
@@ -55,6 +57,47 @@ export interface ExistingIdentities {
   readonly usernames: ReadonlySet<string>;
   readonly participantIds: ReadonlySet<string>;
   readonly teacherCodes: ReadonlySet<string>;
+}
+
+export interface ClassStudent {
+  readonly id: string;
+  readonly name: string;
+  readonly participantId: string;
+}
+
+export interface TeacherCandidate {
+  readonly id: string;
+  readonly name: string;
+  readonly teacherCode: string | null;
+  readonly branchCode: string;
+}
+
+export type TeacherLookup =
+  | { readonly status: "found"; readonly teacher: TeacherCandidate }
+  | { readonly status: "not_found" | "ambiguous" };
+
+const AMBIGUITY_PROBE_LIMIT = 2;
+
+function toCandidate(document: {
+  readonly _id: mongoose.Types.ObjectId;
+  readonly name: string;
+  readonly teacherCode?: string | null;
+  readonly branchCode: string;
+}): TeacherCandidate {
+  return {
+    id: document._id.toString(),
+    name: document.name,
+    teacherCode: document.teacherCode ?? null,
+    branchCode: document.branchCode,
+  };
+}
+
+function toLookup(candidates: readonly TeacherCandidate[]): TeacherLookup | null {
+  if (candidates.length === 0) return null;
+  const [first] = candidates;
+  return candidates.length === 1 && first !== undefined
+    ? { status: "found", teacher: first }
+    : { status: "ambiguous" };
 }
 
 /** Semua operasi berdasarkan id wajib membawa scope: role entitas + filter cabang pelaku. */
@@ -306,7 +349,7 @@ export async function findTeachers(
   await connectToDatabase();
 
   const userDocuments = await User.find({ role: USER_ROLE.TEACHER.id, ...branchFilter })
-    .select("name username phoneNumber teacherCode rank status branchCode")
+    .select(TEACHER_LIST_FIELDS)
     .sort({ name: 1 })
     .lean();
 
@@ -331,7 +374,7 @@ export async function findAdmins(): Promise<readonly AdminListItem[]> {
   await connectToDatabase();
 
   const userDocuments = await User.find({ role: USER_ROLE.ADMIN.id })
-    .select("name username phoneNumber rank status branchCode")
+    .select(ADMIN_LIST_FIELDS)
     .sort({ name: 1 })
     .lean();
 
@@ -476,6 +519,66 @@ export async function findActiveTeachersInBranch(
     id: userDocument._id.toString(),
     name: userDocument.name,
   }));
+}
+
+export async function findActiveStudentsInClass(input: {
+  readonly branchCode: string;
+  readonly studentClass: string;
+}): Promise<readonly ClassStudent[]> {
+  await connectToDatabase();
+
+  const userDocuments = await User.find({
+    role: USER_ROLE.STUDENT.id,
+    status: USER_STATUS.ACTIVE,
+    studentClass: input.studentClass,
+    branchCode: input.branchCode,
+  })
+    .select("name participantId")
+    .sort({ name: 1 })
+    .lean();
+
+  return userDocuments.map((userDocument) => ({
+    id: userDocument._id.toString(),
+    name: userDocument.name,
+    participantId: userDocument.participantId,
+  }));
+}
+
+/**
+ * Kode dicari lebih dulu (cocok persis, tanpa membedakan huruf besar-kecil agar kompatibel dengan
+ * data lama). Nama hanya dipakai bila diizinkan dan kode tidak ada yang cocok. Lebih dari satu
+ * kecocokan berarti ambigu, bukan memilih salah satu.
+ */
+export async function findTeacherByCodeOrName(input: {
+  readonly keyword: string;
+  readonly branchFilter: BranchFilter;
+  readonly allowNameMatch: boolean;
+}): Promise<TeacherLookup> {
+  await connectToDatabase();
+
+  const exactPattern = new RegExp(`^${escapeRegex(input.keyword)}$`, "i");
+  const baseFilter = {
+    role: USER_ROLE.TEACHER.id,
+    status: USER_STATUS.ACTIVE,
+    ...input.branchFilter,
+  };
+
+  const byCode = await User.find({ ...baseFilter, teacherCode: exactPattern })
+    .select("name teacherCode branchCode")
+    .limit(AMBIGUITY_PROBE_LIMIT)
+    .lean();
+
+  const codeLookup = toLookup(byCode.map(toCandidate));
+  if (codeLookup !== null) return codeLookup;
+
+  if (!input.allowNameMatch) return { status: "not_found" };
+
+  const byName = await User.find({ ...baseFilter, name: exactPattern })
+    .select("name teacherCode branchCode")
+    .limit(AMBIGUITY_PROBE_LIMIT)
+    .lean();
+
+  return toLookup(byName.map(toCandidate)) ?? { status: "not_found" };
 }
 
 export async function incrementTotalExp(

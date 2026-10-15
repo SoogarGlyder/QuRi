@@ -71,6 +71,7 @@ export interface ManualAttendanceRecord {
   readonly endTime: Date;
   readonly status: SessionStatusId;
   readonly notes: string | null;
+  readonly testScore?: number | null | undefined;
 }
 
 export interface ConsultationHistoryQuery {
@@ -291,7 +292,12 @@ export async function upsertManualAttendance(
     StudySession.updateOne(
       { studentId: record.studentId, scheduleId: record.scheduleId },
       {
-        $set: { status: record.status, endTime: record.endTime, notes: record.notes },
+        $set: {
+          status: record.status,
+          endTime: record.endTime,
+          notes: record.notes,
+          ...(record.testScore !== undefined && { testScore: record.testScore }),
+        },
         $setOnInsert: {
           branchCode: record.branchCode,
           studentName: record.studentName,

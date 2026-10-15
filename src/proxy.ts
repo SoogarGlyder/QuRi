@@ -1,7 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 
 import { AUTH_CONFIG } from "@/core/config/auth.const";
-import { createLogger } from "@/core/lib/logger";
+import { createLogger } from "@/core/observability/logger";
 import { resolveEffectiveRole } from "@/features/auth/services/effective-role.service";
 import {
   decideRouteAccess,

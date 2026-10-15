@@ -6,6 +6,11 @@ import {
   userStatusSchema,
 } from "@/features/users/schemas/user-fields.schema";
 
+/** Field yang diambil untuk daftar. WAJIB memuat setiap kunci schema (dijaga tes). */
+export const TEACHER_LIST_FIELDS =
+  "name role username phoneNumber teacherCode rank status branchCode participantId createdAt";
+export const ADMIN_LIST_FIELDS = "name role username phoneNumber rank status branchCode";
+
 /** Data otorisasi terbaru milik satu user, dibaca dari DB. */
 export const authSnapshotSchema = z.object({
   role: userRoleSchema,
@@ -48,6 +53,8 @@ export const teacherListItemSchema = managedAccountSchema.extend({
     .string()
     .nullish()
     .transform((value) => value ?? null),
+  participantId: z.string().default(""),
+  createdAt: z.date().optional(),
 });
 export type TeacherListItem = z.infer<typeof teacherListItemSchema>;
 

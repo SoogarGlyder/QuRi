@@ -1,7 +1,7 @@
 import "server-only";
 import { cache } from "react";
 
-import { createLogger } from "@/core/lib/logger";
+import { createLogger } from "@/core/observability/logger";
 import { findAuthSnapshotById } from "@/features/users/repositories/user.repository";
 import {
   canEditAdminData,
