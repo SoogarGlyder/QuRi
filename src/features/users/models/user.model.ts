@@ -20,6 +20,7 @@ import {
   type UserRole,
   type UserStatus,
 } from "@/features/users/constants/users.const";
+import { DB_MODELS } from "@/core/config/database.const";
 
 export interface IBadge {
   readonly badgeId: string;
@@ -117,6 +118,7 @@ userSchema.index(
 );
 
 const User =
-  (mongoose.models.User as Model<IUser>) || mongoose.model<IUser>("User", userSchema);
+  (mongoose.models[DB_MODELS.USER] as Model<IUser> | undefined) ??
+  mongoose.model<IUser>(DB_MODELS.USER, userSchema);
 
 export default User;

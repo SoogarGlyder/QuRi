@@ -7,7 +7,8 @@
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
-    "test": "vitest"
+    "test": "vitest",
+    "db:indexes": "tsx --env-file=.env.local scripts/create-indexes.ts"
   },
   "dependencies": {
     "@base-ui/react": "^1.8.0",

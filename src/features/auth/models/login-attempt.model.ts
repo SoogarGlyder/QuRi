@@ -1,4 +1,5 @@
 import mongoose, { Schema, type Model } from "mongoose";
+import { DB_MODELS } from "@/core/config/database.const";
 
 export interface ILoginAttempt {
   key: string;
@@ -16,7 +17,7 @@ const loginAttemptSchema = new Schema<ILoginAttempt>({
 loginAttemptSchema.index({ expiresAt: 1 }, { expireAfterSeconds: 0 });
 
 const LoginAttempt =
-  (mongoose.models.LoginAttempt as Model<ILoginAttempt>) ||
-  mongoose.model<ILoginAttempt>("LoginAttempt", loginAttemptSchema);
+  (mongoose.models[DB_MODELS.LOGIN_ATTEMPT] as Model<ILoginAttempt> | undefined) ??
+  mongoose.model<ILoginAttempt>(DB_MODELS.LOGIN_ATTEMPT, loginAttemptSchema);
 
 export default LoginAttempt;
