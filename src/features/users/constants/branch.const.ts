@@ -1,3 +1,5 @@
+import type { GeoCoordinate } from "@/shared/utils/geo.util";
+
 export const BRANCH_CONFIG = {
   /** Panjang awalan Nomor Peserta yang menandakan cabang. Harus sama dengan panjang semua BRANCH_ID. */
   CODE_LENGTH: 6,
@@ -15,17 +17,15 @@ export const BRANCH_ID = {
 export type BranchKey = keyof typeof BRANCH_ID;
 export type BranchId = (typeof BRANCH_ID)[BranchKey];
 
-export interface Coordinates {
-  readonly lat: number;
-  readonly lng: number;
-}
+/** @deprecated Gunakan GeoCoordinate dari geo.util. */
+export type Coordinates = GeoCoordinate;
 
 export interface Branch {
   readonly id: BranchId;
   readonly name: string;
   readonly address: string;
   readonly contact: string | null;
-  readonly coordinates: Coordinates | null;
+  readonly coordinates: GeoCoordinate | null;
 }
 
 /** Bertipe `Record<BranchKey, Branch>`: menambah ID tanpa entri di sini menjadi error compile. */

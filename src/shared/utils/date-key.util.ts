@@ -35,3 +35,12 @@ export function addDaysToDateKey(dateKey: string, dayOffset: number): string {
 export function getWeekdayOfDateKey(dateKey: string): number {
   return new Date(toUtcMilliseconds(dateKey)).getUTCDay();
 }
+
+export function isDateKey(value: string): boolean {
+  try {
+    toUtcMilliseconds(value);
+    return true;
+  } catch {
+    return false;
+  }
+}
