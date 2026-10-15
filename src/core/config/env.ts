@@ -19,6 +19,12 @@ const authEnvSchema = z.object({
   JWT_SECRET: z.string().min(MIN_JWT_SECRET_LENGTH),
 });
 
+const MIN_ATTENDANCE_QR_SECRET_LENGTH = 32;
+
+const attendanceEnvSchema = z.object({
+  ATTENDANCE_QR_SECRET: z.string().min(MIN_ATTENDANCE_QR_SECRET_LENGTH),
+});
+
 export interface AuthEnvConfig {
   readonly jwtSecret: string;
   readonly isProduction: boolean;
@@ -37,4 +43,20 @@ export function getAuthEnvConfig(): AuthEnvConfig {
     jwtSecret: result.data.JWT_SECRET,
     isProduction: result.data.NODE_ENV === "production",
   };
+}
+
+export interface AttendanceEnvConfig {
+  readonly qrSecret: string;
+}
+
+export function getAttendanceEnvConfig(): AttendanceEnvConfig {
+  const result = attendanceEnvSchema.safeParse(process.env);
+
+  if (!result.success) {
+    throw new EnvironmentValidationError(
+      `Invalid attendance environment variables. ${formatValidationIssues(result.error)}`,
+    );
+  }
+
+  return { qrSecret: result.data.ATTENDANCE_QR_SECRET };
 }

@@ -17,6 +17,13 @@ export const BRANCH_ID = {
 export type BranchKey = keyof typeof BRANCH_ID;
 export type BranchId = (typeof BRANCH_ID)[BranchKey];
 
+/** REQUIRED: absensi wajib berada di radius cabang. DISABLED: tanpa cek lokasi. */
+export const LOCATION_CHECK = {
+  REQUIRED: "REQUIRED",
+  DISABLED: "DISABLED",
+} as const;
+export type LocationCheckMode = (typeof LOCATION_CHECK)[keyof typeof LOCATION_CHECK];
+
 /** @deprecated Gunakan GeoCoordinate dari geo.util. */
 export type Coordinates = GeoCoordinate;
 
@@ -26,6 +33,7 @@ export interface Branch {
   readonly address: string;
   readonly contact: string | null;
   readonly coordinates: GeoCoordinate | null;
+  readonly locationCheck: LocationCheckMode;
 }
 
 /** Bertipe `Record<BranchKey, Branch>`: menambah ID tanpa entri di sini menjadi error compile. */
@@ -36,6 +44,7 @@ export const QUANTUM_BRANCHES: Readonly<Record<BranchKey, Branch>> = {
     address: "Jalan Cempaka Putih Tengah XV No.05",
     contact: "021 2169 0016 | 0896 9612 9658",
     coordinates: null,
+    locationCheck: LOCATION_CHECK.DISABLED,
   },
   KBY: {
     id: BRANCH_ID.KBY,
@@ -43,6 +52,7 @@ export const QUANTUM_BRANCHES: Readonly<Record<BranchKey, Branch>> = {
     address: "Jalan Delman Kencana I No.4",
     contact: "0851 8799 9947",
     coordinates: null,
+    locationCheck: LOCATION_CHECK.DISABLED,
   },
   PTK: {
     id: BRANCH_ID.PTK,
@@ -50,6 +60,7 @@ export const QUANTUM_BRANCHES: Readonly<Record<BranchKey, Branch>> = {
     address: "Jalan Kemajuan No.15",
     contact: "021 7376 247 | 0896 0980 2204",
     coordinates: null,
+    locationCheck: LOCATION_CHECK.DISABLED,
   },
   KYP: {
     id: BRANCH_ID.KYP,
@@ -57,6 +68,7 @@ export const QUANTUM_BRANCHES: Readonly<Record<BranchKey, Branch>> = {
     address: "Jalan Angkur No.18",
     contact: "021 29833002 | 0812 8968 4856",
     coordinates: null,
+    locationCheck: LOCATION_CHECK.DISABLED,
   },
   CENTER: {
     id: BRANCH_ID.CENTER,
@@ -64,6 +76,7 @@ export const QUANTUM_BRANCHES: Readonly<Record<BranchKey, Branch>> = {
     address: "Kantor Pusat Quantum Research",
     contact: null,
     coordinates: null,
+    locationCheck: LOCATION_CHECK.DISABLED,
   },
 };
 

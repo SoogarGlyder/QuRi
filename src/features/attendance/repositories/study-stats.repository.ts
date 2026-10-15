@@ -4,10 +4,12 @@ import { z } from "zod";
 
 import { connectToDatabase } from "@/core/infrastructure/database/mongodb";
 import {
+  ATTENDANCE_CONFIG,
   SESSION_STATUS,
   SESSION_TYPE,
   type SessionType,
 } from "@/features/attendance/constants/attendance.const";
+import { buildSessionBranchCodes } from "@/features/attendance/constants/legacy-data.const";
 import StudySession from "@/features/attendance/study-session.model";
 
 const MILLISECONDS_PER_MINUTE = 60_000;
@@ -26,14 +28,16 @@ const studyStatsFacetSchema = z.object({
   studiedDates: z.array(z.object({ _id: z.string() })),
 });
 
+const DURATION_MINUTES_EXPRESSION = {
+  $divide: [
+    { $subtract: [{ $ifNull: ["$endTime", "$startTime"] }, "$startTime"] },
+    MILLISECONDS_PER_MINUTE,
+  ],
+};
+
 const SESSION_MINUTES_EXPRESSION = {
   $add: [
-    {
-      $divide: [
-        { $subtract: [{ $ifNull: ["$endTime", "$startTime"] }, "$startTime"] },
-        MILLISECONDS_PER_MINUTE,
-      ],
-    },
+    DURATION_MINUTES_EXPRESSION,
     { $ifNull: ["$extraConsulMinutes", 0] },
   ],
 };
@@ -69,7 +73,7 @@ export async function findCompletedStudyStats({
   const pipeline: PipelineStage[] = [
     {
       $match: {
-        branchCode,
+        branchCode: { $in: [...buildSessionBranchCodes(branchCode)] },
         studentId: new mongoose.Types.ObjectId(studentId),
         status: SESSION_STATUS.COMPLETED.id,
       },
@@ -86,12 +90,15 @@ export async function findCompletedStudyStats({
           },
         ],
         studiedDates: [
-          { $match: { startTime: { $gte: studiedDatesSince } } },
+          {
+            $match: {
+              startTime: { $gte: studiedDatesSince },
+              $expr: { $gte: [DURATION_MINUTES_EXPRESSION, ATTENDANCE_CONFIG.MIN_VALID_STUDY_MINUTES] },
+            },
+          },
           {
             $group: {
-              _id: {
-                $dateToString: { format: DATE_KEY_FORMAT, date: "$startTime", timezone: timeZone },
-              },
+              _id: { $dateToString: { format: DATE_KEY_FORMAT, date: "$startTime", timezone: timeZone } },
             },
           },
         ],

@@ -1,18 +1,12 @@
-import { defineConfig } from 'vitest/config';
-import path from 'path';
+import path from "node:path";
+import { defineConfig } from "vitest/config";
 
 export default defineConfig({
-  test: {
-    globals: true,
-    alias: {
-      '@': path.resolve(__dirname, './src'),
-      // Tambahkan baris di bawah ini untuk mengelabui 'server-only' saat tes berjalan
-      'server-only': path.resolve(__dirname, './src/core/config/auth.const.ts'), 
-    },
-  },
+  test: { environment: "node", include: ["src/**/*.test.ts"] },
   resolve: {
     alias: {
-      '@': path.resolve(__dirname, './src'),
+      "@": path.resolve(__dirname, "src"),
+      "server-only": path.resolve(__dirname, "src/test/server-only.stub.ts"),
     },
   },
 });

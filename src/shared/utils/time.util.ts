@@ -48,6 +48,12 @@ const idMonthYearFormatter = new Intl.DateTimeFormat("id-ID", {
   year: "numeric",
 });
 
+const hourFormatter = new Intl.DateTimeFormat("en-GB", {
+  timeZone: TIMEZONE,
+  hour: "2-digit",
+  hourCycle: "h23",
+});
+
 export type DateInput = Date | string | number;
 
 export interface DateRange {
@@ -126,6 +132,12 @@ export const timeUtil = {
     if (!isValidDate(d1) || !isValidDate(d2)) return 0;
 
     return Math.max(0, Math.floor((d2.getTime() - d1.getTime()) / 60_000));
+  },
+
+  /** Jam (0-23) menurut zona Jakarta, bukan zona server. NaN bila tanggal tidak valid. */
+  getJakartaHour: (dateInput: DateInput): number => {
+    const date = new Date(dateInput);
+    return isValidDate(date) ? Number(hourFormatter.format(date)) : Number.NaN;
   },
 
   /** Menggabungkan kunci tanggal "YYYY-MM-DD" dan jam "HH:mm" (zona Jakarta); null bila salah satunya tidak valid. */

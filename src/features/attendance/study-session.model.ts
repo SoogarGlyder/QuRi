@@ -1,25 +1,32 @@
-import mongoose, { Schema, Document, Model } from "mongoose";
-import { SESSION_TYPE, SESSION_STATUS } from "./features/attendance/constants/attendance.const";
-import { QUANTUM_BRANCHES } from "./features/users/constants/branch.const";
-import { DB_MODELS } from "./core/config/database.const";
-import { IUser } from "./features/auth/user.model";
+import mongoose, { Schema, type Document, type Model } from "mongoose";
 
-// ============================================================================
-// INTERFACE
-// ============================================================================
+import { DB_MODELS } from "@/core/config/database.const";
+import {
+  ATTENDANCE_CONFIG,
+  SESSION_STATUS,
+  SESSION_TYPE,
+  type SessionStatusId,
+  type SessionType,
+} from "@/features/attendance/constants/attendance.const";
+import { QUANTUM_BRANCHES } from "@/features/users/constants/branch.const";
+
 export interface IStudySession extends Document {
   readonly _id: mongoose.Types.ObjectId;
-  readonly branchCode: string; 
-  readonly studentId: mongoose.PopulatedDoc<IUser>; 
-  readonly studentName: string;
-  readonly sessionType: string; 
-  scheduleId?: mongoose.Types.ObjectId | string | null;
+  readonly branchCode: string;
+  readonly studentId: mongoose.Types.ObjectId;
+  studentName: string;
+  readonly sessionType: SessionType;
+  scheduleId?: mongoose.Types.ObjectId | null;
   subjectName?: string | null;
-  companionTeacherId?: mongoose.PopulatedDoc<IUser> | null; 
+  companionTeacherId?: mongoose.Types.ObjectId | null;
   companionTeacherName?: string | null;
   readonly startTime: Date;
   endTime?: Date | null;
-  status: string;
+  status: SessionStatusId;
+  /** Catatan bebas (alasan izin, dihentikan manual, dibatasi). Tidak lagi dititipkan di `status`. */
+  notes?: string | null;
+  /** EXP yang diberikan pada sesi ini. Jejak audit dan dasar rekonsiliasi totalExp. */
+  earnedExp: number;
   lateMinutes: number;
   extraConsulMinutes: number;
   testScore?: number | null;
@@ -27,95 +34,60 @@ export interface IStudySession extends Document {
   readonly updatedAt: Date;
 }
 
-// ============================================================================
-// SCHEMA
-// ============================================================================
 const studySessionSchema = new Schema<IStudySession>(
   {
-    // --- BRANCH ISOLATION ---
     branchCode: {
       type: String,
       required: true,
-      enum: Object.values(QUANTUM_BRANCHES).map((c) => c.id),
+      enum: Object.values(QUANTUM_BRANCHES).map((branch) => branch.id),
       default: QUANTUM_BRANCHES.CENTER.id,
       trim: true,
       maxlength: 20,
       immutable: true,
     },
-
-    // --- STUDENT & SESSION IDENTITY ---
     studentId: {
       type: Schema.Types.ObjectId,
       ref: DB_MODELS.USER,
       required: true,
       immutable: true,
     },
-    studentName: {
-      type: String,
-      required: true,
-      trim: true,
-      maxlength: 100,
-    },
+    // Salinan nama (denormalisasi): sengaja TIDAK immutable agar user-name-sync dapat memperbaruinya.
+    studentName: { type: String, required: true, trim: true, maxlength: 100 },
     sessionType: {
       type: String,
       required: true,
       lowercase: true,
-      enum: Object.values(SESSION_TYPE), 
+      enum: Object.values(SESSION_TYPE),
       trim: true,
-      immutable: true, 
-    },
-    scheduleId: {
-      type: Schema.Types.ObjectId,
-      ref: DB_MODELS.SCHEDULE,
-      default: null,
-    },
-
-    // --- ACADEMIC INFO ---
-    subjectName: {
-      type: String,
-      default: null,
-      trim: true,
-      maxlength: 100,
-    },
-    companionTeacherId: {
-      type: Schema.Types.ObjectId,
-      ref: DB_MODELS.USER, 
-      default: null,
-    },
-    companionTeacherName: {
-      type: String,
-      default: null,
-      trim: true,
-      maxlength: 100,
-    },
-
-    // --- TIME & STATUS TRACKING ---
-    startTime: { 
-      type: Date, 
-      default: Date.now,
       immutable: true,
     },
+    scheduleId: { type: Schema.Types.ObjectId, ref: DB_MODELS.SCHEDULE, default: null },
+    subjectName: { type: String, default: null, trim: true, maxlength: 100 },
+    companionTeacherId: { type: Schema.Types.ObjectId, ref: DB_MODELS.USER, default: null },
+    companionTeacherName: { type: String, default: null, trim: true, maxlength: 100 },
+    startTime: { type: Date, default: Date.now, immutable: true },
     endTime: { type: Date, default: null },
-
     status: {
       type: String,
       lowercase: true,
-      enum: Object.values(SESSION_STATUS).map((s) => s.id),
+      enum: Object.values(SESSION_STATUS).map((status) => status.id),
       default: SESSION_STATUS.ONGOING.id,
       trim: true,
     },
-
-    // --- ADDITIONAL STATS ---
+    notes: {
+      type: String,
+      default: null,
+      trim: true,
+      maxlength: ATTENDANCE_CONFIG.SESSION_NOTES_MAX_LENGTH,
+    },
+    earnedExp: { type: Number, default: 0, min: 0 },
     lateMinutes: { type: Number, default: 0, min: 0 },
     extraConsulMinutes: { type: Number, default: 0, min: 0 },
     testScore: { type: Number, default: null, min: 0, max: 100 },
   },
-  { timestamps: true }
+  { timestamps: true },
 );
 
-// ============================================================================
-// INDEXES
-// ============================================================================
 studySessionSchema.index({ branchCode: 1, studentId: 1, startTime: -1 });
 studySessionSchema.index({ branchCode: 1, startTime: -1, studentId: 1 });
 studySessionSchema.index({ branchCode: 1, studentId: 1, status: 1, startTime: -1 });
@@ -123,11 +95,25 @@ studySessionSchema.index({ branchCode: 1, sessionType: 1, subjectName: 1, startT
 studySessionSchema.index({ branchCode: 1, companionTeacherId: 1, sessionType: 1, startTime: -1 });
 studySessionSchema.index({ scheduleId: 1 });
 
-// ============================================================================
-// MODEL EXPORT
-// ============================================================================
+// Satu siswa hanya boleh punya satu sesi per jadwal (menutup balapan check-in ganda).
+studySessionSchema.index(
+  { studentId: 1, scheduleId: 1 },
+  { unique: true, partialFilterExpression: { scheduleId: { $type: "objectId" } } },
+);
+// Satu siswa hanya boleh punya satu konsul yang sedang berjalan.
+studySessionSchema.index(
+  { studentId: 1 },
+  {
+    unique: true,
+    partialFilterExpression: {
+      sessionType: SESSION_TYPE.CONSULTATION,
+      status: SESSION_STATUS.ONGOING.id,
+    },
+  },
+);
+
 const StudySession =
-  (mongoose.models[DB_MODELS.STUDY_SESSION] as Model<IStudySession>) ||
+  (mongoose.models[DB_MODELS.STUDY_SESSION] as Model<IStudySession> | undefined) ??
   mongoose.model<IStudySession>(DB_MODELS.STUDY_SESSION, studySessionSchema);
 
 export default StudySession;

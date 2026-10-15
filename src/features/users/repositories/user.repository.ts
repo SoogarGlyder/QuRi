@@ -1,5 +1,6 @@
 import "server-only";
-import mongoose, { isValidObjectId } from "mongoose";
+import mongoose from "mongoose";
+import { isValidObjectId } from "@/shared/utils/validation.util";
 import { cache } from "react";
 import type { ZodError } from "zod";
 
@@ -9,6 +10,7 @@ import { createLogger } from "@/core/lib/logger";
 import type { BranchFilter } from "@/features/auth/services/access-policy.service";
 import {
   USER_ROLE,
+  USER_STATUS,
   type TeacherRank,
   type UserRole,
   type UserStatus,
@@ -20,6 +22,8 @@ import {
   loginCandidateSchema,
   managedAccountSchema,
   teacherListItemSchema,
+  studentProfileSchema,
+  StudentProfile,
   type AdminListItem,
   type AuthSnapshot,
   type LoginCandidate,
@@ -386,4 +390,96 @@ export async function findPasswordHashById(userId: string): Promise<string | nul
   const userDocument = await User.findById(userId).select("+password").lean();
 
   return userDocument?.password ?? null;
+}
+
+export interface TeacherSummary {
+  readonly id: string;
+  readonly name: string;
+}
+
+export async function findStudentProfileById(userId: string): Promise<StudentProfile | null> {
+  if (!isValidObjectId(userId)) return null;
+
+  await connectToDatabase();
+
+  const userDocument = await User.findOne({ _id: userId, role: USER_ROLE.STUDENT.id })
+    .select("name studentClass")
+    .lean();
+  if (!userDocument) return null;
+
+  const parsedProfile = studentProfileSchema.safeParse(userDocument);
+  if (!parsedProfile.success) {
+    logger.error("Student document is invalid.", { userId });
+    return null;
+  }
+
+  return parsedProfile.data;
+}
+
+export async function findStudentSummaries(
+  userIds: readonly string[],
+): Promise<ReadonlyMap<string, StudentProfile>> {
+  const validIds = [...new Set(userIds.filter((userId) => isValidObjectId(userId)))];
+  if (validIds.length === 0) return new Map();
+
+  await connectToDatabase();
+
+  const userDocuments = await User.find({ _id: mongoose.trusted({ $in: validIds }) })
+    .select("name studentClass")
+    .lean();
+
+  return new Map(
+    userDocuments.flatMap((userDocument) => {
+      const parsedProfile = studentProfileSchema.safeParse(userDocument);
+      return parsedProfile.success
+        ? [[userDocument._id.toString(), parsedProfile.data] as const]
+        : [];
+    }),
+  );
+}
+
+export async function findActiveTeacherInBranch(
+  teacherId: string,
+  branchCode: string,
+): Promise<TeacherSummary | null> {
+  if (!isValidObjectId(teacherId)) return null;
+
+  await connectToDatabase();
+
+  const userDocument = await User.findOne({
+    _id: teacherId,
+    role: USER_ROLE.TEACHER.id,
+    status: USER_STATUS.ACTIVE,
+    branchCode,
+  })
+    .select("name")
+    .lean();
+
+  return userDocument ? { id: userDocument._id.toString(), name: userDocument.name } : null;
+}
+
+export async function findActiveTeachersInBranch(
+  branchCode: string,
+): Promise<readonly TeacherSummary[]> {
+  await connectToDatabase();
+
+  const userDocuments = await User.find({
+    role: USER_ROLE.TEACHER.id,
+    status: USER_STATUS.ACTIVE,
+    branchCode,
+  })
+    .select("name")
+    .sort({ name: 1 })
+    .lean();
+
+  return userDocuments.map((userDocument) => ({
+    id: userDocument._id.toString(),
+    name: userDocument.name,
+  }));
+}
+
+export async function incrementTotalExp(userId: string, amount: number): Promise<void> {
+  await connectToDatabase();
+
+  await User.updateOne({ _id: userId }, { $inc: { totalExp: amount } });
 }

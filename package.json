@@ -8,7 +8,8 @@
     "start": "next start",
     "lint": "eslint",
     "test": "vitest",
-    "db:indexes": "tsx --env-file=.env.local scripts/create-indexes.ts"
+    "db:indexes": "tsx --env-file=.env.local scripts/create-indexes.ts",
+    "db:migrate:attendance": "tsx --env-file=.env.local scripts/migrations/001-attendance-data-cleanup.ts"
   },
   "dependencies": {
     "@base-ui/react": "^1.8.0",

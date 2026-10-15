@@ -56,3 +56,12 @@ export const adminListItemSchema = managedAccountSchema.extend({
   phoneNumber: z.string(),
 });
 export type AdminListItem = z.infer<typeof adminListItemSchema>;
+
+export const studentProfileSchema = z.object({
+  name: z.string(),
+  studentClass: z
+    .string()
+    .nullish()
+    .transform((value) => value ?? null),
+});
+export type StudentProfile = z.infer<typeof studentProfileSchema>;
