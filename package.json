@@ -9,7 +9,10 @@
     "lint": "eslint",
     "test": "vitest",
     "db:indexes": "tsx --env-file=.env.local scripts/create-indexes.ts",
-    "db:migrate:attendance": "tsx --env-file=.env.local scripts/migrations/001-attendance-data-cleanup.ts"
+    "db:migrate:attendance": "tsx --env-file=.env.local scripts/migrations/001-attendance-data-cleanup.ts",
+    "db:migrate:teacher-attendance": "tsx --env-file=.env.local scripts/migrations/002-teacher-attendance-cleanup.ts",
+    "db:migrate:schedule": "tsx --env-file=.env.local scripts/migrations/003-schedule-cleanup.ts",
+    "db:migrate:cbt": "tsx --env-file=.env.local scripts/migrations/004-cbt-cleanup.ts"
   },
   "dependencies": {
     "@base-ui/react": "^1.8.0",

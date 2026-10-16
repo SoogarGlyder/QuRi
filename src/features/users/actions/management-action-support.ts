@@ -10,7 +10,7 @@ import {
   type ErrorResponse,
 } from "@/core/api/response.util";
 import { toFieldErrors } from "@/core/api/zod-error.util";
-import { createLogger, serializeError } from "@/core/lib/logger";
+import { createLogger, serializeError } from "@/core/observability/logger";
 import {
   buildBranchFilter,
   isSuperAdmin,

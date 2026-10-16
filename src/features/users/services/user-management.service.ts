@@ -2,7 +2,7 @@ import "server-only";
 
 import { formatZodIssues } from "@/core/api/zod-error.util";
 import { getDuplicateKeyField, isDuplicateKeyError } from "@/core/errors/error.util";
-import { createLogger, serializeError } from "@/core/lib/logger";
+import { createLogger, serializeError } from "@/core/observability/logger";
 import { deleteStudySessionsOfStudent } from "@/features/attendance";
 import type { BranchFilter } from "@/features/auth/services/access-policy.service";
 import {

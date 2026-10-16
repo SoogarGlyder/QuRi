@@ -604,3 +604,27 @@ export async function findUserNameById(userId: string): Promise<string | null> {
 
   return userDocument?.name ?? null;
 }
+
+export async function decrementTotalExp(
+  userId: string,
+  amount: number,
+  session?: ClientSession,
+): Promise<void> {
+  await connectToDatabase();
+  const options = session === undefined ? {} : { session };
+
+  // 1) EXP cukup: kurangi.
+  const reduced = await User.updateOne(
+    { _id: userId, totalExp: mongoose.trusted({ $gte: amount }) },
+    { $inc: { totalExp: -amount } },
+    options,
+  );
+  if (reduced.matchedCount > 0) return;
+
+  // 2) EXP lebih kecil dari jumlah itu (sebagian sudah terpakai): nolkan, jangan negatif.
+  await User.updateOne(
+    { _id: userId, totalExp: mongoose.trusted({ $lt: amount }) },
+    { $set: { totalExp: 0 } },
+    options,
+  );
+}

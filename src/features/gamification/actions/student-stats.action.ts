@@ -5,7 +5,7 @@ import {
   responseUtil,
   type ApiResponse,
 } from "@/core/api/response.util";
-import { createLogger, serializeError } from "@/core/lib/logger";
+import { createLogger, serializeError } from "@/core/observability/logger";
 import { authorizeUser } from "@/features/auth/services/guard.service";
 import { getSession } from "@/features/auth/services/session.service";
 import { STUDENT_STATS_MESSAGE } from "@/features/gamification/constants/student-stats-message.const";

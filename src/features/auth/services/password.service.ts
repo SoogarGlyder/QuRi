@@ -3,7 +3,7 @@ import bcrypt from "bcryptjs";
 import { randomBytes } from "node:crypto";
 
 import { AUTH_CONFIG } from "@/core/config/auth.const";
-import { createLogger, serializeError } from "@/core/lib/logger";
+import { createLogger, serializeError } from "@/core/observability/logger";
 import { PasswordHashingError } from "@/features/auth/errors/auth.error";
 import { PASSWORD_POLICY } from "@/features/auth/constants/password-policy.const";
 

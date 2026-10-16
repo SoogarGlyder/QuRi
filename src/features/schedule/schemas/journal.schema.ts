@@ -8,7 +8,7 @@ import {
   JOURNAL_LIMIT,
   SCHEDULE_LIMIT,
 } from "@/features/schedule/constants/schedule-limit.const";
-import { isOfficialPhotoUrl } from "@/features/schedule/schemas/photo-url";
+import { isOfficialPhotoUrl } from "@/core/lib/official-photo-url";
 import { SYSTEM_LABEL } from "@/shared/constants/ui.const";
 import { isValidObjectId } from "@/shared/utils/validation.util";
 

@@ -9,7 +9,7 @@ import {
   type ErrorResponse,
 } from "@/core/api/response.util";
 import { toFieldErrors } from "@/core/api/zod-error.util";
-import { createLogger, serializeError } from "@/core/lib/logger";
+import { createLogger, serializeError } from "@/core/observability/logger";
 import { isSuperAdmin } from "@/features/auth/services/access-policy.service";
 import {
   authorizeAdminEditor,

@@ -6,14 +6,14 @@ export {
   findStudentSummaries,
   incrementTotalExp,
   findUserNameById,
-} from "./repositories/user.repository";
-export type { TeacherSummary } from "./repositories/user.repository";
-export type { StudentProfile } from "./schemas/user-record.schema";
-export {
+  decrementTotalExp,
+  findActiveStudentIdsInScope,
   findActiveStudentsInClass,
   findTeacherByCodeOrName,
   findTeachers,
 } from "./repositories/user.repository";
+export type { TeacherSummary } from "./repositories/user.repository";
+export type { StudentProfile } from "./schemas/user-record.schema";
 export type {
   ClassStudent,
   TeacherCandidate,

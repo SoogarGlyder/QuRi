@@ -277,3 +277,33 @@ export async function saveScheduleJournalContent(
 
   return result.matchedCount > 0;
 }
+
+export interface ScheduleSummary {
+  readonly subjectName: string;
+  readonly chapter: string | null;
+  readonly date: Date;
+}
+
+export async function findScheduleSummaries(
+  scheduleIds: readonly string[],
+): Promise<ReadonlyMap<string, ScheduleSummary>> {
+  const validIds = [...new Set(scheduleIds.filter((id) => isValidObjectId(id)))];
+  if (validIds.length === 0) return new Map();
+
+  await connectToDatabase();
+
+  const scheduleDocuments = await Schedule.find({ _id: mongoose.trusted({ $in: validIds }) })
+    .select("subjectName chapter date")
+    .lean();
+
+  return new Map(
+    scheduleDocuments.map((scheduleDocument) => [
+      scheduleDocument._id.toString(),
+      {
+        subjectName: scheduleDocument.subjectName,
+        chapter: scheduleDocument.chapter ?? null,
+        date: scheduleDocument.date,
+      },
+    ]),
+  );
+}

@@ -4,7 +4,7 @@ import mongoose, { type ConnectOptions } from "mongoose";
 import { getDatabaseConfig, type DatabaseConfig } from "@/core/config/env";
 import { DatabaseConnectionError } from "@/core/errors/database-connection-error";
 import { EnvironmentValidationError } from "@/core/errors/environment-validation-error";
-import { createLogger, serializeError, type Logger } from "@/core/lib/logger";
+import { createLogger, serializeError, type Logger } from "@/core/observability/logger";
 
 type MongooseInstance = typeof mongoose;
 

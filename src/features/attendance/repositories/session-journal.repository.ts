@@ -1,6 +1,5 @@
 import "server-only";
-import mongoose from "mongoose";
-
+import mongoose, { ClientSession } from "mongoose";
 import { connectToDatabase } from "@/core/infrastructure/database/mongodb";
 import {
   SESSION_STATUS,
@@ -126,4 +125,32 @@ export async function countSessionsOfSchedule(scheduleId: string): Promise<numbe
   await connectToDatabase();
 
   return StudySession.countDocuments({ scheduleId });
+}
+
+/** Siswa punya sesi `berjalan` atau `selesai` pada jadwal itu (syarat mengerjakan kuis kelas). */
+export async function hasPresentSession(studentId: string, scheduleId: string): Promise<boolean> {
+  await connectToDatabase();
+
+  const presentSession = await StudySession.exists({
+    studentId,
+    scheduleId,
+    status: mongoose.trusted({ $in: [SESSION_STATUS.ONGOING.id, SESSION_STATUS.COMPLETED.id] }),
+  });
+
+  return presentSession !== null;
+}
+
+export async function setScheduleTestScore(input: {
+  readonly scheduleId: string;
+  readonly studentId: string;
+  readonly testScore: number | null;
+  readonly session?: ClientSession;
+}): Promise<void> {
+  await connectToDatabase();
+
+  await StudySession.updateOne(
+    { scheduleId: input.scheduleId, studentId: input.studentId },
+    { $set: { testScore: input.testScore } },
+    input.session === undefined ? {} : { session: input.session },
+  );
 }

@@ -5,7 +5,7 @@ import { cache } from "react";
 
 import { AUTH_CONFIG } from "@/core/config/auth.const";
 import { getAuthEnvConfig } from "@/core/config/env";
-import { createLogger, serializeError } from "@/core/lib/logger";
+import { createLogger, serializeError } from "@/core/observability/logger";
 import { SessionCreationError } from "@/features/auth/errors/auth.error";
 import type { SessionPayload } from "@/features/auth/schemas/session.schema";
 import { getJwtSecret } from "@/features/auth/services/jwt-secret.service";

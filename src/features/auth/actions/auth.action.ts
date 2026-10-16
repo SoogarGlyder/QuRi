@@ -6,7 +6,7 @@ import {
   type ApiResponse,
 } from "@/core/api/response.util";
 import { getClientIp } from "@/core/lib/client-ip";
-import { createLogger, serializeError } from "@/core/lib/logger";
+import { createLogger, serializeError } from "@/core/observability/logger";
 import { AUTH_MESSAGE } from "@/features/auth/constants/auth-message.const";
 import { SessionCreationError } from "@/features/auth/errors/auth.error";
 import { loginInputSchema } from "@/features/auth/schemas/login.schema";

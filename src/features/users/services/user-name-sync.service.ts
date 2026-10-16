@@ -1,12 +1,13 @@
 import "server-only";
 
-import { createLogger, serializeError } from "@/core/lib/logger";
+import { createLogger, serializeError } from "@/core/observability/logger";
 import {
   renameCompanionTeacherInStudySessions,
   renameStudentInStudySessions,
   renameTeacherInAttendance,
 } from "@/features/attendance";
 import {
+  buildCreatorDisplayName,
   renameCreatorInQuestionBanks,
   renameCreatorInQuizzes,
   renameStudentInQuizResults,
@@ -31,6 +32,7 @@ export interface NameSyncReport {
 interface NameSyncTarget {
   readonly name: string;
   readonly run: (userId: string, newName: string) => Promise<number>;
+  readonly formatName?: (role: UserRole, name: string) => string;
 }
 
 type TargetOutcome =
@@ -41,8 +43,8 @@ const TEACHER_TARGETS: readonly NameSyncTarget[] = [
   { name: "schedule.teacher", run: renameTeacherInSchedules },
   { name: "teacher-attendance.teacher", run: renameTeacherInAttendance },
   { name: "study-session.companion-teacher", run: renameCompanionTeacherInStudySessions },
-  { name: "question-bank.creator", run: renameCreatorInQuestionBanks },
-  { name: "quiz.creator", run: renameCreatorInQuizzes },
+  { name: "question-bank.creator", run: renameCreatorInQuestionBanks, formatName: buildCreatorDisplayName },
+  { name: "quiz.creator", run: renameCreatorInQuizzes, formatName: buildCreatorDisplayName },
 ];
 
 const STUDENT_TARGETS: readonly NameSyncTarget[] = [
@@ -79,7 +81,7 @@ export async function syncUserName({
         return {
           name: target.name,
           status: "ok",
-          modifiedCount: await target.run(userId, newName),
+          modifiedCount: await target.run(userId, target.formatName?.(role, newName) ?? newName),
         };
       } catch (error) {
         return { name: target.name, status: "failed", error };
