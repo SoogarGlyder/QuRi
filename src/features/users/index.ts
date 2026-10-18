@@ -8,16 +8,25 @@ export {
   findUserNameById,
   decrementTotalExp,
   findActiveStudentIdsInScope,
+  findActiveStudentsForLeaderboard,
   findActiveStudentsInClass,
   findTeacherByCodeOrName,
   findTeachers,
+  findPersonLabels,
+  findStudentReportProfile,
+  findStudentsForDashboard,
+  findTeacherReportProfile,
 } from "./repositories/user.repository";
-export type { TeacherSummary } from "./repositories/user.repository";
-export type { StudentProfile } from "./schemas/user-record.schema";
+
 export type {
+  TeacherSummary,
+  DashboardStudent,
+  PersonLabel,
+  StudentReportProfile,
+  TeacherReportProfile,
+  LeaderboardCandidate,
   ClassStudent,
   TeacherCandidate,
   TeacherLookup,
 } from "./repositories/user.repository";
-export { findActiveStudentsForLeaderboard } from "./repositories/user.repository";
-export type { LeaderboardCandidate } from "./repositories/user.repository";
+export type { StudentProfile } from "./schemas/user-record.schema";

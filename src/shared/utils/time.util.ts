@@ -210,4 +210,10 @@ export const timeUtil = {
       end:   new Date(`${dateString}T23:59:59.999${ISO_OFFSET}`),
     };
   },
+
+  /** Awal hari `startKey` sampai akhir hari `endKey` ("YYYY-MM-DD", zona Jakarta). */
+  getDateKeyRange: (startKey: string, endKey: string): DateRange => ({
+    start: timeUtil.getDayRange(startKey).start,
+    end: timeUtil.getDayRange(endKey).end,
+  }),
 } as const;

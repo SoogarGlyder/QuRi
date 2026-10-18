@@ -87,6 +87,7 @@ interface ScheduleDocument {
 
 const OVERLAP_PROBE_LIMIT = 5;
 const LIST_EXCLUDED_FIELDS = "-boardGallery -groupPhoto";
+const MEDIA_EXCLUDED_FIELDS = "-boardGallery -groupPhoto";
 
 /**
  * Tanggal jadwal disimpan sebagai tengah malam UTC dari tanggal kalender (sama seperti data lama,
@@ -189,6 +190,47 @@ export async function findSchedulesInRange(input: {
   return scheduleDocuments.map(toScheduleRecord);
 }
 
+/** `includeMedia: false` membuang galeri dan foto kelompok (berat) untuk laporan dan penggajian. */
+export async function findClassSchedulesInRange(input: {
+  readonly branchCode: string;
+  readonly targetClass: string;
+  readonly range: DateRange;
+  readonly includeMedia: boolean;
+}): Promise<readonly ScheduleRecord[]> {
+  await connectToDatabase();
+
+  const query = Schedule.find({
+    branchCode: input.branchCode,
+    targetClass: input.targetClass,
+    date: mongoose.trusted({ $gte: input.range.start, $lte: input.range.end }),
+  }).sort({ date: 1, startTime: 1 });
+
+  const scheduleDocuments = await (
+    input.includeMedia ? query : query.select(MEDIA_EXCLUDED_FIELDS)
+  ).lean();
+
+  return scheduleDocuments.map(toScheduleRecord);
+}
+
+export async function findSchedulesOfTeacher(input: {
+  readonly teacherId: string;
+  readonly range: DateRange;
+  readonly includeMedia: boolean;
+}): Promise<readonly ScheduleRecord[]> {
+  await connectToDatabase();
+
+  const query = Schedule.find({
+    teacherId: input.teacherId,
+    date: mongoose.trusted({ $gte: input.range.start, $lte: input.range.end }),
+  }).sort({ date: 1, startTime: 1 });
+
+  const scheduleDocuments = await (
+    input.includeMedia ? query : query.select(MEDIA_EXCLUDED_FIELDS)
+  ).lean();
+
+  return scheduleDocuments.map(toScheduleRecord);
+}
+
 export async function findOverlappingSchedules(
   query: OverlapQuery,
 ): Promise<readonly ScheduleRecord[]> {
@@ -278,10 +320,14 @@ export async function saveScheduleJournalContent(
   return result.matchedCount > 0;
 }
 
+export const SCHEDULE_SUMMARY_FIELDS = "subjectName chapter date teacherName teacherCode";
+
 export interface ScheduleSummary {
   readonly subjectName: string;
   readonly chapter: string | null;
   readonly date: Date;
+  readonly teacherName: string;
+  readonly teacherCode: string;
 }
 
 export async function findScheduleSummaries(
@@ -293,7 +339,7 @@ export async function findScheduleSummaries(
   await connectToDatabase();
 
   const scheduleDocuments = await Schedule.find({ _id: mongoose.trusted({ $in: validIds }) })
-    .select("subjectName chapter date")
+    .select(SCHEDULE_SUMMARY_FIELDS)
     .lean();
 
   return new Map(
@@ -303,6 +349,8 @@ export async function findScheduleSummaries(
         subjectName: scheduleDocument.subjectName,
         chapter: scheduleDocument.chapter ?? null,
         date: scheduleDocument.date,
+        teacherName: scheduleDocument.teacherName,
+        teacherCode: scheduleDocument.teacherCode,
       },
     ]),
   );

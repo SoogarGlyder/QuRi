@@ -11,6 +11,7 @@ import type { BranchFilter } from "@/features/auth/services/access-policy.servic
 import {
   USER_ROLE,
   USER_STATUS,
+  TEACHER_RANK,
   type TeacherRank,
   type UserRole,
   type UserStatus,
@@ -671,4 +672,159 @@ export async function findActiveStudentsForLeaderboard(input: {
       },
     ];
   });
+}
+
+/** Setiap kunci field di sini dijaga tes terhadap schema User. */
+export const DASHBOARD_STUDENT_FIELDS =
+  "name username participantId studentClass phoneNumber status createdAt";
+export const PERSON_LABEL_FIELDS = "name teacherCode";
+export const STUDENT_REPORT_FIELDS =
+  "name participantId studentClass studyDays sessionHour totalExp badges branchCode";
+export const TEACHER_REPORT_FIELDS =
+  "name participantId teacherCode rank assignedClasses branchCode";
+
+export interface DashboardStudent {
+  readonly id: string;
+  readonly name: string;
+  readonly username: string;
+  readonly participantId: string;
+  readonly studentClass: string | null;
+  readonly phoneNumber: string;
+  readonly status: UserStatus;
+  readonly createdAt: Date;
+}
+
+export interface PersonLabel {
+  readonly name: string;
+  readonly teacherCode: string | null;
+}
+
+export interface StudentReportProfile {
+  readonly id: string;
+  readonly name: string;
+  readonly participantId: string;
+  readonly studentClass: string | null;
+  readonly studyDays: string | null;
+  readonly sessionHour: string | null;
+  readonly totalExp: number;
+  readonly badgeCount: number;
+  readonly branchCode: string;
+}
+
+export interface TeacherReportProfile {
+  readonly id: string;
+  readonly name: string;
+  readonly participantId: string;
+  readonly teacherCode: string | null;
+  readonly rank: TeacherRank;
+  readonly assignedClasses: readonly string[];
+  readonly branchCode: string;
+}
+
+/** Semua siswa (aktif maupun tidak) dalam cakupan cabang dan kelas. Kelas `null` berarti semua kelas. */
+export async function findStudentsForDashboard(input: {
+  readonly branchFilter: BranchFilter;
+  readonly classes: readonly string[] | null;
+}): Promise<readonly DashboardStudent[]> {
+  await connectToDatabase();
+
+  const userDocuments = await User.find({
+    role: USER_ROLE.STUDENT.id,
+    ...input.branchFilter,
+    ...(input.classes !== null && {
+      studentClass: mongoose.trusted({ $in: [...input.classes] }),
+    }),
+  })
+    .select(DASHBOARD_STUDENT_FIELDS)
+    .sort({ name: 1 })
+    .lean();
+
+  return userDocuments.map((userDocument) => ({
+    id: userDocument._id.toString(),
+    name: userDocument.name,
+    username: userDocument.username,
+    participantId: userDocument.participantId,
+    studentClass: userDocument.studentClass ?? null,
+    phoneNumber: userDocument.phoneNumber,
+    status: userDocument.status,
+    createdAt: userDocument.createdAt,
+  }));
+}
+
+export async function findPersonLabels(
+  userIds: readonly string[],
+): Promise<ReadonlyMap<string, PersonLabel>> {
+  const validIds = [...new Set(userIds.filter((id) => isValidObjectId(id)))];
+  if (validIds.length === 0) return new Map();
+
+  await connectToDatabase();
+
+  const userDocuments = await User.find({ _id: mongoose.trusted({ $in: validIds }) })
+    .select(PERSON_LABEL_FIELDS)
+    .lean();
+
+  return new Map(
+    userDocuments.map((userDocument) => [
+      userDocument._id.toString(),
+      { name: userDocument.name, teacherCode: userDocument.teacherCode ?? null },
+    ]),
+  );
+}
+
+export async function findStudentReportProfile(input: {
+  readonly studentId: string;
+  readonly branchFilter: BranchFilter;
+}): Promise<StudentReportProfile | null> {
+  if (!isValidObjectId(input.studentId)) return null;
+
+  await connectToDatabase();
+
+  const userDocument = await User.findOne({
+    _id: input.studentId,
+    role: USER_ROLE.STUDENT.id,
+    ...input.branchFilter,
+  })
+    .select(STUDENT_REPORT_FIELDS)
+    .lean();
+  if (!userDocument) return null;
+
+  return {
+    id: userDocument._id.toString(),
+    name: userDocument.name,
+    participantId: userDocument.participantId,
+    studentClass: userDocument.studentClass ?? null,
+    studyDays: userDocument.studyDays ?? null,
+    sessionHour: userDocument.sessionHour ?? null,
+    totalExp: userDocument.totalExp ?? 0,
+    badgeCount: Array.isArray(userDocument.badges) ? userDocument.badges.length : 0,
+    branchCode: userDocument.branchCode,
+  };
+}
+
+export async function findTeacherReportProfile(input: {
+  readonly teacherId: string;
+  readonly branchFilter: BranchFilter;
+}): Promise<TeacherReportProfile | null> {
+  if (!isValidObjectId(input.teacherId)) return null;
+
+  await connectToDatabase();
+
+  const userDocument = await User.findOne({
+    _id: input.teacherId,
+    role: USER_ROLE.TEACHER.id,
+    ...input.branchFilter,
+  })
+    .select(TEACHER_REPORT_FIELDS)
+    .lean();
+  if (!userDocument) return null;
+
+  return {
+    id: userDocument._id.toString(),
+    name: userDocument.name,
+    participantId: userDocument.participantId,
+    teacherCode: userDocument.teacherCode ?? null,
+    rank: userDocument.rank ?? TEACHER_RANK.FREELANCE,
+    assignedClasses: [...(userDocument.assignedClasses ?? [])],
+    branchCode: userDocument.branchCode,
+  };
 }

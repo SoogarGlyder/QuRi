@@ -1,9 +1,18 @@
-export { findScheduleForAttendance } from "./repositories/schedule.repository";
-export type { AttendanceSchedule } from "./repositories/schedule.repository";
+export {
+  findScheduleForAttendance,
+  findClassSchedulesInRange,
+  findSchedulesOfTeacher,
+  findScheduleSummaries,
+} from "./repositories/schedule.repository";
+export type {
+  AttendanceSchedule,
+  ScheduleSummary,
+  ScheduleRecord,
+} from "./repositories/schedule.repository";
 export { renameTeacherInSchedules } from "./services/user-reference.service";
-export { findScheduleSummaries } from "./repositories/schedule.repository";
-export type { ScheduleSummary } from "./repositories/schedule.repository";
 export {
   canReadJournal as canReadScheduleContent,
   canWriteJournal as canEditScheduleContent,
+  canViewClass,
+  resolveClassScope,
 } from "./services/schedule-policy.service";
