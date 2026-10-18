@@ -628,3 +628,47 @@ export async function decrementTotalExp(
     options,
   );
 }
+
+export interface LeaderboardCandidate {
+  readonly id: string;
+  readonly name: string;
+  readonly studentClass: string | null;
+}
+
+/**
+ * Siswa AKTIF yang berhak tampil di klasemen, ditentukan lebih dulu sehingga agregasi sesi tidak
+ * perlu $lookup. Cabang dinilai dari cabang SISWA, jadi sesi lama berkode pusat tidak membocorkan
+ * siswa cabang lain.
+ */
+export async function findActiveStudentsForLeaderboard(input: {
+  readonly branchFilter: BranchFilter;
+  readonly studentClass: string | undefined;
+}): Promise<readonly LeaderboardCandidate[]> {
+  await connectToDatabase();
+
+  const userDocuments = await User.find({
+    role: USER_ROLE.STUDENT.id,
+    status: USER_STATUS.ACTIVE,
+    ...input.branchFilter,
+    ...(input.studentClass !== undefined && { studentClass: input.studentClass }),
+  })
+    .select("name studentClass")
+    .lean();
+
+  return userDocuments.flatMap((userDocument) => {
+    const parsedProfile = studentProfileSchema.safeParse(userDocument);
+
+    if (!parsedProfile.success) {
+      logger.error("Student document is invalid.", { userId: userDocument._id.toString() });
+      return [];
+    }
+
+    return [
+      {
+        id: userDocument._id.toString(),
+        name: parsedProfile.data.name,
+        studentClass: parsedProfile.data.studentClass,
+      },
+    ];
+  });
+}

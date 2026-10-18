@@ -6,11 +6,9 @@ import {
   ERROR_CODE,
   responseUtil,
   type ApiResponse,
-  type ErrorResponse,
 } from "@/core/api/response.util";
-import { createLogger, serializeError } from "@/core/observability/logger";
+import { createLogger } from "@/core/observability/logger";
 import { authorizeStudent } from "@/features/auth/services/guard.service";
-import { getSession } from "@/features/auth/services/session.service";
 import type { MissionCode } from "@/features/gamification/constants/gamification.const";
 import {
   MISSION_CLAIM_REJECTION_MESSAGE,
@@ -23,8 +21,11 @@ import {
 import { ensureDailyMissionsFor } from "@/features/gamification/services/daily-mission.service";
 import { claimDailyMissionReward } from "@/features/gamification/services/mission-claim.service";
 import { USER_ROLE } from "@/features/users/constants/users.const";
-import { SYSTEM_MESSAGE } from "@/shared/constants/ui.const";
 import { timeUtil } from "@/shared/utils/time.util";
+import {
+  denyGamificationAccess,
+  runGamificationTask,
+} from "./gamification-action-support";
 
 const logger = createLogger("student-mission.action");
 
@@ -53,36 +54,12 @@ function toMissionDto(mission: StoredMission): MissionDTO {
   };
 }
 
-async function denyMissionAccess(): Promise<ErrorResponse> {
-  const session = await getSession();
-
-  return responseUtil.error(
-    session ? SYSTEM_MESSAGE.ACCESS_DENIED : SYSTEM_MESSAGE.SESSION_EXPIRED,
-    null,
-    ERROR_CODE.FORBIDDEN,
-  );
-}
-
-async function runMissionTask<T>(
-  taskName: string,
-  studentId: string,
-  failureMessage: string,
-  task: () => Promise<ApiResponse<T>>,
-): Promise<ApiResponse<T>> {
-  try {
-    return await task();
-  } catch (error: unknown) {
-    logger.error(`Failed to ${taskName}.`, { studentId, error: serializeError(error) });
-    return responseUtil.error(failureMessage, error);
-  }
-}
-
 /** Memuat misi hari ini; dibuat otomatis bila belum ada (idempoten, aman untuk balapan). */
 export async function loadDailyMissions(): Promise<ApiResponse<MissionDTO[] | null>> {
   const student = await authorizeStudent();
-  if (!student) return denyMissionAccess();
+  if (!student) return denyGamificationAccess();
 
-  return runMissionTask(
+  return runGamificationTask(
     "load daily missions",
     student.userId,
     MISSION_MESSAGE.LOAD_FAILED,
@@ -103,14 +80,14 @@ export async function claimMissionReward(
   missionCode: string,
 ): Promise<ApiResponse<MissionDTO | null>> {
   const student = await authorizeStudent();
-  if (!student) return denyMissionAccess();
+  if (!student) return denyGamificationAccess();
 
   const parsedCode = missionCodeSchema.safeParse(missionCode);
   if (!parsedCode.success) {
     return responseUtil.error(MISSION_MESSAGE.INVALID_MISSION, null, ERROR_CODE.VALIDATION_FAILED);
   }
 
-  return runMissionTask(
+  return runGamificationTask(
     "claim a mission reward",
     student.userId,
     MISSION_MESSAGE.CLAIM_FAILED,

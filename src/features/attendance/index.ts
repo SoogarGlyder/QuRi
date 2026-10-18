@@ -24,3 +24,6 @@ export type { ManualAttendanceStatus } from "./schemas/attendance.schema";
 export { compareSessionPriority } from "./services/attendance-calculator.service";
 export { splitLegacyStatus } from "./services/legacy-status.service";
 export { hasPresentSession, setScheduleTestScore } from "./repositories/session-journal.repository";
+export { findStudyPointsRanking } from "./repositories/study-points.repository";
+export type { StudyPointsRow } from "./repositories/study-points.repository";
+export type { StudyPointsBranchScope } from "./repositories/study-points.pipeline";

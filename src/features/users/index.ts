@@ -19,3 +19,5 @@ export type {
   TeacherCandidate,
   TeacherLookup,
 } from "./repositories/user.repository";
+export { findActiveStudentsForLeaderboard } from "./repositories/user.repository";
+export type { LeaderboardCandidate } from "./repositories/user.repository";
