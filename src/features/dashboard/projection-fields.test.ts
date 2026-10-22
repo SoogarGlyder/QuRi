@@ -16,6 +16,7 @@ import {
   TEACHER_REPORT_FIELDS,
 } from "@/features/users/repositories/user.repository";
 import User from "@/features/users/models/user.model";
+import { STAFF_ADMIN_FIELDS } from "@/features/attendance/repositories/staff-attendance-admin.repository";
 
 vi.mock("@/core/infrastructure/database/mongodb", () => ({ connectToDatabase: vi.fn() }));
 
@@ -31,6 +32,7 @@ const CHECKS: readonly (readonly [string, string, SchemaOwner])[] = [
   ["session rows", SESSION_ROW_FIELDS, StudySession],
   ["class session rows", CLASS_SESSION_FIELDS, StudySession],
   ["staff attendance rows", STAFF_ROW_FIELDS, TeacherAttendance],
+  ["staff attendance (admin)", STAFF_ADMIN_FIELDS, TeacherAttendance],
   ["schedule summaries", SCHEDULE_SUMMARY_FIELDS, Schedule],
 ];
 

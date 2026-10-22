@@ -3,11 +3,11 @@
  * dan membuat baris "Alpa virtual" untuk siswa yang tidak punya catatan.
  *
  * Alpa virtual dibuat untuk (jadwal, siswa) HANYA bila semua syarat ini terpenuhi:
- *   1. Jadwal sudah berakhir (now > jam selesai, zona Jakarta) dan tanggal/jamnya valid.
- *   2. Siswa aktif, berada di kelas target, dan sudah terdaftar pada hari jadwal itu.
- *   3. Tidak ada sesi kelas yang tertaut ke jadwal tersebut.
- *   4. Tidak ada sesi tanpa tautan (mis. absen manual admin, atau tautan ke jadwal yang sudah
- *      dihapus) dengan mapel dan tanggal yang sama.
+ * 1. Jadwal sudah berakhir (now > jam selesai, zona Jakarta) dan tanggal/jamnya valid.
+ * 2. Siswa aktif, berada di kelas target, dan sudah terdaftar pada hari jadwal itu.
+ * 3. Tidak ada sesi kelas yang tertaut ke jadwal tersebut.
+ * 4. Tidak ada sesi tanpa tautan (mis. absen manual admin, atau tautan ke jadwal yang sudah
+ *    dihapus) dengan mapel dan tanggal yang sama.
  *
  * Fungsi ini murni: jam diberikan lewat parameter `now`.
  */
@@ -36,6 +36,8 @@ export interface CalculatorStudent {
   readonly status?: string | undefined;
   /** Tanggal terdaftar (User.createdAt). Alpa tidak dibuat untuk jadwal sebelum hari ini. Kosong = tanpa batas. */
   readonly createdAt?: string | Date | undefined;
+  /** Bila ada di siswa DAN jadwal, harus sama (mencegah Alpa lintas cabang untuk super admin). */
+  readonly branchCode?: string | undefined;
 }
 
 export interface CalculatorSchedule {
@@ -45,6 +47,8 @@ export interface CalculatorSchedule {
   readonly endTime: string;
   readonly subjectName: string;
   readonly targetClass: string;
+  /** Bila ada di siswa DAN jadwal, harus sama (mencegah Alpa lintas cabang untuk super admin). */
+  readonly branchCode?: string | undefined;
 }
 
 export interface CalculatorSession {
@@ -193,6 +197,10 @@ function isEligibleStudent(student: CalculatorStudent, scheduleDateKey: string):
   return enrolledDateKey === "" || scheduleDateKey >= enrolledDateKey;
 }
 
+function isOtherBranch(schedule: CalculatorSchedule, student: CalculatorStudent): boolean {
+  return Boolean(schedule.branchCode) && Boolean(student.branchCode) && schedule.branchCode !== student.branchCode;
+}
+
 function groupStudentsByClass(
   students: readonly CalculatorStudent[],
 ): ReadonlyMap<string, readonly CalculatorStudent[]> {
@@ -259,6 +267,8 @@ function buildAlpaOutcome(
   if (now.getTime() <= endsAt.getTime()) return { kind: "records", records: [] };
 
   const records = targetStudents.flatMap((student): CalculatorSession[] => {
+    if (isOtherBranch(schedule, student)) return [];
+
     const studentId = toIdString(student._id);
     if (studentId === null || !isEligibleStudent(student, dateKey)) return [];
 

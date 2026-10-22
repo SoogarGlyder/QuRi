@@ -3,6 +3,7 @@ import { z } from "zod";
 import {
   ATTENDANCE_CONFIG,
   SESSION_STATUS,
+  MANUAL_STUDENT_ATTENDANCE,
 } from "@/features/attendance/constants/attendance.const";
 import { SUBJECT_OPTIONS } from "@/features/learning/constants/academic.const";
 import { isDateKey } from "@/shared/utils/date-key.util";
@@ -62,7 +63,7 @@ export const manualAttendanceSchema = z.object({
   notes: z
     .string()
     .trim()
-    .max(ATTENDANCE_CONFIG.SESSION_NOTES_MAX_LENGTH, "Catatan terlalu panjang.")
+    .max(MANUAL_STUDENT_ATTENDANCE.MAX_NOTE_LENGTH, "Catatan terlalu panjang.")
     .nullish()
     .transform((value) => value || null),
 });
@@ -88,7 +89,7 @@ export const consultationHistoryInputSchema = z
     message: "Tanggal awal harus sebelum tanggal akhir.",
   });
 
-  export const staffScanInputSchema = z.object({
+export const staffScanInputSchema = z.object({
   qrText: z.string().trim().min(1).max(ATTENDANCE_CONFIG.MAX_QR_TEXT_LENGTH),
   location: z.preprocess(blankToUndefined, locationReadingSchema.optional()),
 });

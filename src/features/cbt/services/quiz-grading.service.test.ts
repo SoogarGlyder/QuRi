@@ -43,7 +43,7 @@ describe("isAnswerCorrect", () => {
 
   it("grades complex multiple choice as a set, in any order", () => {
     const question = buildQuestion({
-      questionType: QUESTION_TYPE.MULTIPLE_CHOICE_COMPLEX,
+      questionType: QUESTION_TYPE.COMPLEX_MULTIPLE_CHOICE,
       correctAnswers: ["A", "C"],
     });
 
@@ -52,9 +52,9 @@ describe("isAnswerCorrect", () => {
     expect(isAnswerCorrect(question, ["A", "B", "C"])).toBe(false);
   });
 
-  it("accepts an essay answer equal to any listed key", () => {
+  it("accepts an short answer answer equal to any listed key", () => {
     const question = buildQuestion({
-      questionType: QUESTION_TYPE.ESSAY,
+      questionType: QUESTION_TYPE.SHORT_ANSWER,
       correctAnswers: ["Jakarta", "DKI Jakarta"],
     });
 

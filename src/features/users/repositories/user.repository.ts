@@ -676,7 +676,7 @@ export async function findActiveStudentsForLeaderboard(input: {
 
 /** Setiap kunci field di sini dijaga tes terhadap schema User. */
 export const DASHBOARD_STUDENT_FIELDS =
-  "name username participantId studentClass phoneNumber status createdAt";
+  "name username participantId studentClass phoneNumber status branchCode createdAt";
 export const PERSON_LABEL_FIELDS = "name teacherCode";
 export const STUDENT_REPORT_FIELDS =
   "name participantId studentClass studyDays sessionHour totalExp badges branchCode";
@@ -691,6 +691,7 @@ export interface DashboardStudent {
   readonly studentClass: string | null;
   readonly phoneNumber: string;
   readonly status: UserStatus;
+  readonly branchCode: string;
   readonly createdAt: Date;
 }
 
@@ -747,6 +748,7 @@ export async function findStudentsForDashboard(input: {
     studentClass: userDocument.studentClass ?? null,
     phoneNumber: userDocument.phoneNumber,
     status: userDocument.status,
+    branchCode: userDocument.branchCode,
     createdAt: userDocument.createdAt,
   }));
 }

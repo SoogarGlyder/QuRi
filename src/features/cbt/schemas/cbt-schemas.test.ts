@@ -50,7 +50,7 @@ describe("questionInputSchema", () => {
   });
 
   it("drops the options of an essay question, which needs only a key", () => {
-    const parsed = questionInputSchema.parse(question({ questionType: "ESSAY", correctAnswers: ["Jakarta"] }));
+    const parsed = questionInputSchema.parse(question({ questionType: "SHORT_ANSWER", correctAnswers: ["Jakarta"] }));
 
     expect(parsed.options).toEqual([]);
   });

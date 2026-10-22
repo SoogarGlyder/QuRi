@@ -14,9 +14,9 @@ export type QuizTargetType = (typeof QUIZ_TARGET_TYPE)[keyof typeof QUIZ_TARGET_
 
 export const QUESTION_TYPE = {
   MULTIPLE_CHOICE:         "PG",
-  MULTIPLE_CHOICE_COMPLEX: "PGK",
-  ESSAY:                   "ESSAY",
-  TRUE_FALSE:              "BS",
+  COMPLEX_MULTIPLE_CHOICE: "PG_KOMPLEKS",
+  TRUE_FALSE:              "BENAR_SALAH",
+  SHORT_ANSWER:            "ISIAN_SINGKAT",
 } as const;
 export type QuestionType = (typeof QUESTION_TYPE)[keyof typeof QUESTION_TYPE];
 

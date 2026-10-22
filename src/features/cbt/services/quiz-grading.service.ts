@@ -44,8 +44,8 @@ function isSameSet(first: readonly string[], second: readonly string[]): boolean
 
 /**
  * Jawaban kosong dan soal tanpa kunci TIDAK PERNAH benar.
- * PG dan BS: tepat satu jawaban yang sama dengan kunci pertama. PGK: himpunan jawaban sama dengan
- * himpunan kunci (urutan bebas). ESSAY: tepat satu jawaban yang sama dengan salah satu kunci.
+ * PG dan BENAR_SALAH: tepat satu jawaban yang sama dengan kunci pertama. PG_KOMPLEKS: himpunan jawaban sama
+ * dengan himpunan kunci (urutan bebas). ISIAN: tepat satu jawaban yang sama dengan salah satu kunci.
  */
 export function isAnswerCorrect(question: GradableQuestion, answers: readonly string[]): boolean {
   const keys = normalizeAll(question.correctAnswers);
@@ -53,9 +53,9 @@ export function isAnswerCorrect(question: GradableQuestion, answers: readonly st
   if (keys.length === 0 || given.length === 0) return false;
 
   switch (question.questionType) {
-    case QUESTION_TYPE.MULTIPLE_CHOICE_COMPLEX:
+    case QUESTION_TYPE.COMPLEX_MULTIPLE_CHOICE:
       return isSameSet(given, keys);
-    case QUESTION_TYPE.ESSAY:
+    case QUESTION_TYPE.SHORT_ANSWER:
       return given.length === 1 && keys.includes(given[0] ?? "");
     case QUESTION_TYPE.MULTIPLE_CHOICE:
     case QUESTION_TYPE.TRUE_FALSE:

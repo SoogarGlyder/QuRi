@@ -3,6 +3,7 @@ import mongoose, { Schema, type Document, type Model } from "mongoose";
 import { DB_MODELS } from "@/core/config/database.const";
 import { QUANTUM_BRANCHES } from "@/features/users/constants/branch.const";
 import { USER_FIELD_LIMIT } from "@/features/users/constants/user-validation.const";
+import { MANUAL_STAFF_ATTENDANCE } from "@/features/attendance/constants/attendance.const";
 
 const WORK_DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
 
@@ -33,6 +34,10 @@ export interface ITeacherAttendance extends Document {
   totalExtraMinutesDaily: number;
   readonly createdAt: Date;
   readonly updatedAt: Date;
+  /** Jejak audit: true bila rekaman dibuat Admin lewat input manual, bukan scan QR (presensi memengaruhi honor). */
+  readonly isManualInput: boolean;
+  readonly manualNotes?: string | null;
+  readonly inputtedById?: mongoose.Types.ObjectId | null;
 }
 
 const locationScanSchema = new Schema<ILocationScan>(
@@ -75,6 +80,9 @@ const teacherAttendanceSchema = new Schema<ITeacherAttendance>(
     clockOutLocation: { type: locationScanSchema, default: () => ({}) },
     extraClassHistory: [extraClassHistorySchema],
     totalExtraMinutesDaily: { type: Number, default: 0, min: 0 },
+    isManualInput: { type: Boolean, default: false, immutable: true },
+    manualNotes: { type: String, default: null, trim: true, maxlength: MANUAL_STAFF_ATTENDANCE.MAX_NOTE_LENGTH, immutable: true },
+    inputtedById: { type: Schema.Types.ObjectId, ref: DB_MODELS.USER, default: null, immutable: true },
   },
   { timestamps: true },
 );

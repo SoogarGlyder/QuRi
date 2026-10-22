@@ -293,3 +293,25 @@ describe("categorizeStudentSchedules", () => {
     expect(() => categorizeStudentSchedules([], [], "05-10-2026", "2026-10-31")).toThrow(RangeError);
   });
 });
+
+describe("cross-branch protection", () => {
+  const NOW = new Date("2026-10-06T00:00:00.000Z");
+  const schedule = { _id: "sch-1", date: "2026-10-05", startTime: "14:30", endTime: "16:00", subjectName: "Matematika", targetClass: "10-1", branchCode: "010101" };
+  const students = [
+    { _id: "s-a", name: "Ani", studentClass: "10-1", branchCode: "010101" },
+    { _id: "s-b", name: "Budi", studentClass: "10-1", branchCode: "010401" },
+    { _id: "s-c", name: "Cici", studentClass: "10-1" },
+  ];
+
+  it("creates an absence only for students of the schedule's branch (or without a branch)", () => {
+    const { records } = computeAttendanceRecords([], [schedule], students, NOW);
+
+    expect(records.map((record) => String((record.studentId as { _id: string })._id)).sort()).toEqual(["s-a", "s-c"]);
+  });
+
+  it("keeps the old behavior when the schedule has no branch", () => {
+    const { records } = computeAttendanceRecords([], [{ ...schedule, branchCode: undefined }], students, NOW);
+
+    expect(records).toHaveLength(3);
+  });
+});

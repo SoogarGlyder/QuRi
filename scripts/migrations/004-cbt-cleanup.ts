@@ -2,10 +2,11 @@
  * Pembersihan data CBT. Default DRY-RUN.
  *
  *   npm run db:migrate:cbt                        (dry-run semua langkah)
- *   npm run db:migrate:cbt -- --apply             (tulis: branch, counts)
+ *   npm run db:migrate:cbt -- --apply             (tulis: types, branch, counts)
  *   npm run db:migrate:cbt -- --steps=values      (hanya periksa nilai enum; WAJIB lulus sebelum deploy)
  *
  * Langkah:
+ *   types       migrasi tipe soal lama ke konstanta baru (ESSAY -> SHORT_ANSWER, BS -> TRUE_FALSE)
  *   values      LAPORAN: nilai di database yang tidak dikenal konstanta (exit code 1 bila ada yang kritis)
  *   branch      isi branchCode kuis kelas dari JADWALNYA, dan branchCode hasil dari cabang siswa
  *               (jalankan migrasi 003 jadwal lebih dulu, karena cabang jadwal menjadi acuan)
@@ -35,7 +36,8 @@ import { SUBJECT_OPTIONS } from "@/features/learning/constants/academic.const";
 import Schedule from "@/features/schedule/schedule.model";
 import User from "@/features/users/models/user.model";
 
-type StepName = "values" | "branch" | "counts" | "partial" | "duplicates" | "nokey" | "weights";
+// 1. Tipe langkah dan urutan: "types" dijalankan SEBELUM "values"
+type StepName = "types" | "values" | "branch" | "counts" | "partial" | "duplicates" | "nokey" | "weights";
 type MongoCollection = mongoose.mongo.Collection;
 
 interface StepReport {
@@ -56,9 +58,15 @@ interface ValueCheck {
 }
 
 const ALL_STEPS: readonly StepName[] = [
-  "values", "branch", "counts", "partial", "duplicates", "nokey", "weights",
+  "types", "values", "branch", "counts", "partial", "duplicates", "nokey", "weights",
 ];
 const SAMPLE_SIZE = 10;
+
+// 2. Tambahkan fungsi (dan di STEP_RUNNERS: types: runTypesStep)
+const QUESTION_TYPE_RENAMES: readonly (readonly [string, string])[] = [
+  ["ESSAY", QUESTION_TYPE.SHORT_ANSWER],
+  ["BS", QUESTION_TYPE.TRUE_FALSE],
+];
 
 function isStepName(value: string): value is StepName {
   return (ALL_STEPS as readonly string[]).includes(value);
@@ -104,18 +112,15 @@ async function findUnknownValues(
 
 function buildQuizBranchPipeline(): mongoose.PipelineStage[] {
   return [
-    { $match: { quizCategory: QUIZ_CATEGORY.CLASS, scheduleId: { $type: "objectId" } } },
+    { $match: { quizCategory: QUIZ_CATEGORY.CLASS, scheduleId: {$type: "objectId" } } },
     {
       $lookup: {
         from: Schedule.collection.collectionName,
         localField: "scheduleId",
         foreignField: "_id",
         as: "schedule",
-        pipeline: [{ $project: { branchCode: 1 } }],
-      },
-    },
-    { $set: { scheduleBranch: { $first: "$schedule.branchCode" } } },
-    { $match: { scheduleBranch: { $type: "string" }, $expr: { $ne: ["$scheduleBranch", "$branchCode"] } } },
+        pipeline: [{ $project: { branchCode: 1 } }], }, }, {$set: { scheduleBranch: { $first: "$schedule.branchCode" } } },
+    { $match: { scheduleBranch: {$type: "string" }, $expr: {$ne: ["$scheduleBranch", "$branchCode"] } } },
     { $project: { _id: 1, branchCode: "$scheduleBranch" } },
   ];
 }
@@ -128,31 +133,68 @@ function buildResultBranchPipeline(): mongoose.PipelineStage[] {
         localField: "studentId",
         foreignField: "_id",
         as: "student",
-        pipeline: [{ $project: { branchCode: 1 } }],
-      },
-    },
-    { $set: { studentBranch: { $first: "$student.branchCode" } } },
-    { $match: { studentBranch: { $type: "string" }, $expr: { $ne: ["$studentBranch", "$branchCode"] } } },
+        pipeline: [{ $project: { branchCode: 1 } }], }, }, {$set: { studentBranch: { $first: "$student.branchCode" } } },
+    { $match: { studentBranch: {$type: "string" }, $expr: {$ne: ["$studentBranch", "$branchCode"] } } },
     { $project: { _id: 1, branchCode: "$studentBranch" } },
   ];
 }
 
 function buildCountsPipeline(): mongoose.PipelineStage[] {
   return [
-    { $match: { $or: [{ questionCount: { $exists: false } }, { questionCount: 0 }] } },
-    {
-      $lookup: {
+    { $match: {$or: [{ questionCount: { $exists: false } }, { questionCount: 0 }] } }, {$lookup: {
         from: Quiz.collection.collectionName,
         localField: "quizId",
         foreignField: "_id",
         as: "quiz",
-        pipeline: [{ $project: { total: { $size: { $ifNull: ["$questions", []] } } } }],
+        pipeline: [{ $project: { total: {$size: { $ifNull: ["$questions", []] } } } }],
       },
     },
     { $set: { total: { $first: "$quiz.total" } } },
-    { $match: { total: { $gt: 0 } } },
+    { $match: { total: {$gt: 0 } } },
     { $project: { _id: 1, questionCount: "$total" } },
   ];
+}
+
+async function runTypesStep(isApply: boolean): Promise<StepReport> {
+  const targets = [
+    { label: "quizzes", collection: Quiz.collection },
+    { label: "questionbanks", collection: QuestionBank.collection },
+  ] as const;
+
+  const counted = await Promise.all(
+    targets.flatMap(({ label, collection }) =>
+      QUESTION_TYPE_RENAMES.map(async ([from, to]) => ({
+        label,
+        collection,
+        from,
+        to,
+        total: await countPipeline(collection, [
+          { $unwind: "$questions" },
+          { $match: { "questions.questionType": from } },
+        ]),
+      })),
+    ),
+  );
+  const pending = counted.filter(({ total }) => total > 0);
+
+  if (isApply) {
+    for (const { collection, from, to } of pending) {
+      await collection.updateMany(
+        { "questions.questionType": from },
+        { $set: { "questions.$[question].questionType": to } },
+        { arrayFilters: [{ "question.questionType": from }] },
+      );
+    }
+  }
+
+  const total = pending.reduce((sum, item) => sum + item.total, 0);
+
+  return {
+    step: "types",
+    matched: total,
+    changed: total,
+    notes: pending.map(({ label, from, to, total: count }) => `${label}: ${from} → ${to} = ${count} soal`),
+  };
 }
 
 async function runValuesStep(): Promise<StepReport> {
@@ -226,18 +268,17 @@ async function runPartialStep(): Promise<StepReport> {
           localField: "quizId",
           foreignField: "_id",
           as: "quiz",
-          pipeline: [{ $project: { total: { $size: { $ifNull: ["$questions", []] } } } }],
+          pipeline: [{ $project: { total: {$size: { $ifNull: ["$questions", []] } } } }],
         },
       },
       { $set: { total: { $first: "$quiz.total" } } },
       {
-        $match: {
-          $expr: {
-            $and: [{ $gt: ["$total", 0] }, { $lt: [{ $size: { $ifNull: ["$answers", []] } }, "$total"] }],
+        $match: {$expr: {
+            $and: [{$gt: ["$total", 0] }, { $lt: [{ $size: {$ifNull: ["$answers", []] } }, "$total"] }],
           },
         },
       },
-      { $group: { _id: null, total: { $sum: 1 }, averageScore: { $avg: "$score" } } },
+      { $group: { _id: null, total: {$sum: 1 }, averageScore: { $avg: "$score" } } },
     ])
     .toArray();
 
@@ -258,10 +299,8 @@ async function runPartialStep(): Promise<StepReport> {
 async function runDuplicatesStep(): Promise<StepReport> {
   const groups = await Quiz.collection
     .aggregate<{ _id: unknown; total: number }>([
-      { $match: { quizCategory: QUIZ_CATEGORY.CLASS, scheduleId: { $type: "objectId" } } },
-      { $group: { _id: "$scheduleId", total: { $sum: 1 } } },
-      { $match: { total: { $gt: 1 } } },
-      { $limit: SAMPLE_SIZE },
+      { $match: { quizCategory: QUIZ_CATEGORY.CLASS, scheduleId: {$type: "objectId" } } },
+      { $group: { _id: "$scheduleId", total: { $sum: 1 } } }, {$match: { total: { $gt: 1 } } }, {$limit: SAMPLE_SIZE },
     ])
     .toArray();
 
@@ -288,7 +327,7 @@ async function countQuestionsMatching(
 
 async function runNoKeyStep(): Promise<StepReport> {
   const condition: mongoose.PipelineStage = {
-    $match: { $expr: { $eq: [{ $size: { $ifNull: ["$questions.correctAnswers", []] } }, 0] } },
+    $match: {$expr: { $eq: [{$size: { $ifNull: ["$questions.correctAnswers", []] } }, 0] } },
   };
   const [quizCount, bankCount] = await Promise.all([
     countQuestionsMatching(Quiz.collection, condition),
@@ -305,8 +344,7 @@ async function runNoKeyStep(): Promise<StepReport> {
 
 async function runWeightsStep(): Promise<StepReport> {
   const condition: mongoose.PipelineStage = {
-    $match: {
-      $or: [
+    $match: {$or: [
         { "questions.expWeight": { $gt: CBT_LIMIT.MAX_EXP_WEIGHT } },
         { "questions.expWeight": { $lt: 0 } },
       ],
@@ -329,6 +367,7 @@ async function runWeightsStep(): Promise<StepReport> {
 }
 
 const STEP_RUNNERS: Readonly<Record<StepName, (isApply: boolean) => Promise<StepReport>>> = {
+  types: runTypesStep,
   values: () => runValuesStep(),
   branch: runBranchStep,
   counts: runCountsStep,

@@ -40,9 +40,9 @@ const questionBaseSchema = z.object({
   questionType: z
     .enum([
       QUESTION_TYPE.MULTIPLE_CHOICE,
-      QUESTION_TYPE.MULTIPLE_CHOICE_COMPLEX,
-      QUESTION_TYPE.ESSAY,
+      QUESTION_TYPE.COMPLEX_MULTIPLE_CHOICE,
       QUESTION_TYPE.TRUE_FALSE,
+      QUESTION_TYPE.SHORT_ANSWER,
     ])
     .default(QUESTION_TYPE.MULTIPLE_CHOICE),
   questionText: z
@@ -78,12 +78,12 @@ const questionBaseSchema = z.object({
 
 export const questionInputSchema = questionBaseSchema
   .superRefine((question, context) => {
-    const isEssay = question.questionType === QUESTION_TYPE.ESSAY;
+    const isShortAnswer = question.questionType === QUESTION_TYPE.SHORT_ANSWER;
     const addIssue = (path: string, message: string) =>
       context.addIssue({ code: z.ZodIssueCode.custom, path: [path], message });
 
     if (question.correctAnswers.length === 0) addIssue("correctAnswers", "Kunci jawaban wajib diisi.");
-    if (isEssay) return;
+    if (isShortAnswer) return;
 
     const labels = question.options.map(({ label }) => normalizeAnswer(label));
     if (question.options.length < CBT_LIMIT.MIN_OPTIONS) {
@@ -98,12 +98,12 @@ export const questionInputSchema = questionBaseSchema
     if (question.correctAnswers.some((answer) => !knownAnswers.has(normalizeAnswer(answer)))) {
       addIssue("correctAnswers", "Kunci jawaban harus sesuai dengan salah satu opsi.");
     }
-    if (question.questionType !== QUESTION_TYPE.MULTIPLE_CHOICE_COMPLEX && question.correctAnswers.length > 1) {
+    if (question.questionType !== QUESTION_TYPE.COMPLEX_MULTIPLE_CHOICE && question.correctAnswers.length > 1) {
       addIssue("correctAnswers", "Jenis soal ini hanya boleh memiliki satu kunci jawaban.");
     }
   })
   .transform((question) =>
-    question.questionType === QUESTION_TYPE.ESSAY ? { ...question, options: [] } : question,
+    question.questionType === QUESTION_TYPE.SHORT_ANSWER ? { ...question, options: [] } : question
   );
 export type QuestionInput = z.infer<typeof questionInputSchema>;
 
