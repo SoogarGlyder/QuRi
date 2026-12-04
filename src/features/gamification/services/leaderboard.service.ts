@@ -1,5 +1,5 @@
 import "server-only";
-import { unstable_cache } from "next/cache";
+import { cacheLife } from "next/cache";
 
 import { findStudyPointsRanking } from "@/features/attendance";
 import type { AuthContext } from "@/features/auth/services/guard.service";
@@ -43,27 +43,29 @@ async function computeStandings(
 }
 
 /**
- * Hasil dibagi untuk semua pengguna dengan lingkup, kelas, dan periode yang sama, dan boleh tertinggal
- * paling lama LEADERBOARD_CACHE_SECONDS. Otorisasi dilakukan DI LUAR fungsi ini. Argumen harus dapat
- * diserialisasi (tanggal berupa string ISO) karena menjadi bagian dari kunci cache.
+- Hasil dibagi untuk semua pengguna dengan lingkup, kelas, dan periode yang sama. Otorisasi dilakukan
+- DI LUAR fungsi ini. Argumen dan hasil harus dapat diserialisasi (tanggal berupa string ISO).
  */
-const loadCachedStandings = unstable_cache(
-  async (
-    scope: LeaderboardScope,
-    studentClass: string | null,
-    rangeStartIso: string,
-    rangeEndIso: string,
-  ): Promise<LeaderboardStanding[]> => {
-    const standings = await computeStandings(scope, studentClass ?? undefined, {
-      start: new Date(rangeStartIso),
-      end: new Date(rangeEndIso),
-    });
+async function loadCachedStandings(
+  scope: LeaderboardScope,
+  studentClass: string | null,
+  rangeStartIso: string,
+  rangeEndIso: string,
+): Promise<LeaderboardStanding[]> {
+  "use cache";
+  cacheLife({
+    stale: LEADERBOARD_CACHE_SECONDS,
+    revalidate: LEADERBOARD_CACHE_SECONDS,
+    expire: LEADERBOARD_CACHE_SECONDS * 10,
+  });
 
-    return [...standings];
-  },
-  ["monthly-leaderboard"],
-  { revalidate: LEADERBOARD_CACHE_SECONDS },
-);
+  const standings = await computeStandings(scope, studentClass ?? undefined, {
+    start: new Date(rangeStartIso),
+    end: new Date(rangeEndIso),
+  });
+
+  return [...standings];
+}
 
 /** `studentClass` kosong berarti semua kelas. Periode memakai potongan 29 sampai 28 (zona Jakarta). */
 export async function loadMonthlyLeaderboard(

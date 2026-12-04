@@ -12,7 +12,7 @@ const mocks = vi.hoisted(() => ({
   findStudyPointsRanking: vi.fn(),
 }));
 
-vi.mock("next/cache", () => ({ unstable_cache: <T>(callback: T): T => callback }));
+vi.mock("next/cache", () => ({ cacheLife: vi.fn() }));
 vi.mock("@/features/users", () => ({
   findActiveStudentsForLeaderboard: mocks.findActiveStudentsForLeaderboard,
 }));
