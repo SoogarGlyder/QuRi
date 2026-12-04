@@ -27,6 +27,7 @@ import {
   findAdmins,
   findExistingIdentities,
   findTeachers,
+  isLastActiveSuperAdmin,
   updateAccountInScope,
   type AccountChanges,
   type AccountScope,
@@ -90,12 +91,14 @@ export type UpdateOutcome =
     }
   | { readonly status: "not_found" }
   | { readonly status: "duplicate"; readonly field: string | null }
-  | { readonly status: "forbidden"; readonly reason: ForbiddenReason };
+  | { readonly status: "forbidden"; readonly reason: ForbiddenReason }
+  | { readonly status: "last_super_admin" };
 
 export type DeleteOutcome =
   | { readonly status: "deleted"; readonly hasCleanupFailure: boolean }
   | { readonly status: "not_found" }
-  | { readonly status: "forbidden"; readonly reason: ForbiddenReason };
+  | { readonly status: "forbidden"; readonly reason: ForbiddenReason }
+  | { readonly status: "last_super_admin" };
 
 export interface StudentChanges {
   readonly name?: string | undefined;
@@ -357,11 +360,15 @@ export function updateTeacherAccount(
   });
 }
 
-export function updateAdminAccount(
+export async function updateAdminAccount(
   actor: ManagementActor,
   adminId: string,
   { password, ...changes }: AdminChanges,
 ): Promise<UpdateOutcome> {
+  if (changes.status !== undefined && changes.status !== USER_STATUS.ACTIVE && (await isLastActiveSuperAdmin(adminId))) {
+    return { status: "last_super_admin" };
+  }
+
   return updateAccount({
     actor,
     role: USER_ROLE.ADMIN.id,
@@ -376,8 +383,8 @@ export function updateAdminAccount(
 // ---------------------------------------------------------------------------
 
 /**
- * Penghapus admin selalu super admin dan tidak boleh menghapus dirinya sendiri,
- * jadi minimal dua super admin ada saat penghapusan terjadi.
+- Penghapus admin selalu super admin dan tidak boleh menghapus dirinya sendiri,
+- jadi minimal dua super admin ada saat penghapusan terjadi.
  */
 async function deleteAccount(
   actor: ManagementActor,
@@ -421,10 +428,9 @@ export function deleteTeacherAccount(
   return deleteAccount(actor, USER_ROLE.TEACHER.id, teacherId);
 }
 
-export function deleteAdminAccount(
-  actor: ManagementActor,
-  adminId: string,
-): Promise<DeleteOutcome> {
+export async function deleteAdminAccount(actor: ManagementActor, adminId: string): Promise<DeleteOutcome> {
+  if (await isLastActiveSuperAdmin(adminId)) return { status: "last_super_admin" };
+
   return deleteAccount(actor, USER_ROLE.ADMIN.id, adminId);
 }
 

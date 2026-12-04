@@ -8,6 +8,7 @@ import { connectToDatabase } from "@/core/infrastructure/database/mongodb";
 import { isDuplicateKeyError } from "@/core/errors/error.util";
 import { createLogger } from "@/core/observability/logger";
 import type { BranchFilter } from "@/features/auth/services/access-policy.service";
+import { BRANCH_ID } from "@/features/users/constants/branch.const";
 import {
   USER_ROLE,
   USER_STATUS,
@@ -344,6 +345,24 @@ export async function deleteAccountInScope(
   return result.deletedCount > 0;
 }
 
+export async function isLastActiveSuperAdmin(accountId: string): Promise<boolean> {
+  if (!isValidObjectId(accountId)) return false;
+
+  await connectToDatabase();
+
+  const superAdminFilter = {
+    role: USER_ROLE.ADMIN.id,
+    branchCode: BRANCH_ID.CENTER,
+    status: USER_STATUS.ACTIVE,
+  };
+  const [isTargetActiveSuperAdmin, otherCount] = await Promise.all([
+    User.exists({ _id: accountId, ...superAdminFilter }),
+    User.countDocuments({ ...superAdminFilter, _id: mongoose.trusted({ $ne: accountId }) }),
+  ]);
+
+  return isTargetActiveSuperAdmin !== null && otherCount === 0;
+}
+
 export async function findTeachers(
   branchFilter: BranchFilter,
 ): Promise<readonly TeacherListItem[]> {
@@ -546,9 +565,9 @@ export async function findActiveStudentsInClass(input: {
 }
 
 /**
- * Kode dicari lebih dulu (cocok persis, tanpa membedakan huruf besar-kecil agar kompatibel dengan
- * data lama). Nama hanya dipakai bila diizinkan dan kode tidak ada yang cocok. Lebih dari satu
- * kecocokan berarti ambigu, bukan memilih salah satu.
+- Kode dicari lebih dulu (cocok persis, tanpa membedakan huruf besar-kecil agar kompatibel dengan
+- data lama). Nama hanya dipakai bila diizinkan dan kode tidak ada yang cocok. Lebih dari satu
+- kecocokan berarti ambigu, bukan memilih salah satu.
  */
 export async function findTeacherByCodeOrName(input: {
   readonly keyword: string;
@@ -637,9 +656,9 @@ export interface LeaderboardCandidate {
 }
 
 /**
- * Siswa AKTIF yang berhak tampil di klasemen, ditentukan lebih dulu sehingga agregasi sesi tidak
- * perlu $lookup. Cabang dinilai dari cabang SISWA, jadi sesi lama berkode pusat tidak membocorkan
- * siswa cabang lain.
+- Siswa AKTIF yang berhak tampil di klasemen, ditentukan lebih dulu sehingga agregasi sesi tidak
+- perlu $lookup. Cabang dinilai dari cabang SISWA, jadi sesi lama berkode pusat tidak membocorkan
+- siswa cabang lain.
  */
 export async function findActiveStudentsForLeaderboard(input: {
   readonly branchFilter: BranchFilter;

@@ -1,5 +1,5 @@
 import "server-only";
-import mongoose from "mongoose";
+import mongoose, { type ClientSession } from "mongoose";
 
 import { connectToDatabase } from "@/core/infrastructure/database/mongodb";
 import type { BranchFilter } from "@/features/auth/services/access-policy.service";
@@ -90,9 +90,9 @@ const LIST_EXCLUDED_FIELDS = "-boardGallery -groupPhoto";
 const MEDIA_EXCLUDED_FIELDS = "-boardGallery -groupPhoto";
 
 /**
- * Tanggal jadwal disimpan sebagai tengah malam UTC dari tanggal kalender (sama seperti data lama,
- * yang menyimpan string "YYYY-MM-DD"). Semua pembacaan membandingkan lewat tanggal/rentang Jakarta,
- * sehingga representasi tengah malam Jakarta juga tetap terbaca benar.
+- Tanggal jadwal disimpan sebagai tengah malam UTC dari tanggal kalender (sama seperti data lama,
+- yang menyimpan string "YYYY-MM-DD"). Semua pembacaan membandingkan lewat tanggal/rentang Jakarta,
+- sehingga representasi tengah malam Jakarta juga tetap terbaca benar.
  */
 function toScheduleDate(dateKey: string): Date {
   return new Date(`${dateKey}T00:00:00.000Z`);
@@ -115,6 +115,21 @@ function toScheduleRecord(document: ScheduleDocument): ScheduleRecord {
     subChapter: document.subChapter ?? null,
     boardGallery: document.boardGallery ?? [],
     groupPhoto: document.groupPhoto ?? null,
+  };
+}
+
+function toScheduleDocument(input: NewScheduleRecord) {
+  return {
+    branchCode: input.branchCode,
+    teacherId: new mongoose.Types.ObjectId(input.teacherId),
+    teacherName: input.teacherName,
+    teacherCode: input.teacherCode,
+    date: toScheduleDate(input.dateKey),
+    subjectName: input.subjectName,
+    targetClass: input.targetClass,
+    meetingNumber: input.meetingNumber,
+    startTime: input.startTime,
+    endTime: input.endTime,
   };
 }
 
@@ -257,20 +272,23 @@ export async function findOverlappingSchedules(
 export async function createScheduleRecord(input: NewScheduleRecord): Promise<{ readonly id: string }> {
   await connectToDatabase();
 
-  const createdSchedule = await Schedule.create({
-    branchCode: input.branchCode,
-    teacherId: new mongoose.Types.ObjectId(input.teacherId),
-    teacherName: input.teacherName,
-    teacherCode: input.teacherCode,
-    date: toScheduleDate(input.dateKey),
-    subjectName: input.subjectName,
-    targetClass: input.targetClass,
-    meetingNumber: input.meetingNumber,
-    startTime: input.startTime,
-    endTime: input.endTime,
-  });
+  const createdSchedule = await Schedule.create(toScheduleDocument(input));
 
   return { id: createdSchedule._id.toString() };
+}
+
+export async function createScheduleRecords(
+  inputs: readonly NewScheduleRecord[],
+  session?: ClientSession,
+): Promise<number> {
+  await connectToDatabase();
+
+  const created = await Schedule.insertMany(
+    inputs.map(toScheduleDocument),
+    session === undefined ? {} : { session },
+  );
+
+  return created.length;
 }
 
 export async function updateScheduleRecord(

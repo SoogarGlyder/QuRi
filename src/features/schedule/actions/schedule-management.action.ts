@@ -12,16 +12,23 @@ import {
   type AuthContext,
 } from "@/features/auth/services/guard.service";
 import { buildBranchFilter } from "@/features/auth/services/access-policy.service";
+import {
+  SCHEDULE_BATCH_MESSAGE,
+  SCHEDULE_BATCH_REJECTION_MESSAGE,
+} from "@/features/schedule/constants/schedule-batch.const";
 import { SCHEDULE_MESSAGE } from "@/features/schedule/constants/schedule-message.const";
 import type { ScheduleRecord } from "@/features/schedule/repositories/schedule.repository";
 import {
+  parseScheduleBatch,
   scheduleCreateSchema,
   scheduleIdSchema,
   scheduleListInputSchema,
   scheduleUpdateSchema,
 } from "@/features/schedule/schemas/schedule.schema";
+import { formatBatchRowMessage } from "@/features/schedule/services/schedule-batch-policy.service";
 import {
   createSchedule as createScheduleEntry,
+  createSchedulesBatch,
   deleteSchedule as deleteScheduleEntry,
   listSchedules,
   updateSchedule as updateScheduleEntry,
@@ -31,8 +38,10 @@ import {
 } from "@/features/schedule/services/schedule-management.service";
 import { findTeachers } from "@/features/users";
 import { TEACHER_RANK } from "@/features/users/constants/users.const";
+import { USER_ROLE } from "@/features/users/constants/users.const";
 import { SYSTEM_MESSAGE } from "@/shared/constants/ui.const";
 import { timeUtil } from "@/shared/utils/time.util";
+import { revalidatePath } from "next/cache";
 import {
   buildInvalidIdResponse,
   buildValidationResponse,
@@ -249,6 +258,50 @@ export async function createSchedule(input: unknown): Promise<ApiResponse<null>>
       refreshScheduleViews();
 
       return responseUtil.success(SYSTEM_MESSAGE.SAVE_SUCCESS);
+    },
+  );
+}
+
+export async function createScheduleBatch(
+  schedules: unknown,
+): Promise<ApiResponse<{ readonly savedCount: number } | null>> {
+  const actor = await authorizeAdminEditor();
+  if (!actor) return denyScheduleAccess();
+
+  const parsed = parseScheduleBatch(schedules);
+  if (!parsed.ok) {
+    return responseUtil.error(
+      formatBatchRowMessage(parsed.rowNumber, parsed.message),
+      null,
+      ERROR_CODE.VALIDATION_FAILED,
+    );
+  }
+
+  return runScheduleTask(
+    "create a schedule batch",
+    actor.userId,
+    SCHEDULE_BATCH_MESSAGE.FAILED,
+    async (): Promise<ApiResponse<{ readonly savedCount: number } | null>> => {
+      const outcome = await createSchedulesBatch(actor, parsed.rows);
+
+      if (outcome.status === "rejected") {
+        const isClash = outcome.reason === "class_overlap" || outcome.reason === "overlap_in_batch";
+
+        return responseUtil.error(
+          formatBatchRowMessage(outcome.rowNumber, SCHEDULE_BATCH_REJECTION_MESSAGE[outcome.reason]),
+          null,
+          isClash ? ERROR_CODE.DUPLICATE : ERROR_CODE.VALIDATION_FAILED,
+        );
+      }
+
+      logger.info("Schedule batch created.", {
+        actorId: actor.userId,
+        savedCount: outcome.savedCount,
+        branchCodes: outcome.branchCodes,
+      });
+      revalidatePath(USER_ROLE.ADMIN.home, "layout");
+
+      return responseUtil.success(SYSTEM_MESSAGE.SAVE_SUCCESS, { savedCount: outcome.savedCount });
     },
   );
 }

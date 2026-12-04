@@ -1,11 +1,14 @@
 import "server-only";
 
 import { createLogger } from "@/core/observability/logger";
+import { runInTransaction } from "@/core/infrastructure/database/transaction";
 import { countSessionsOfSchedule } from "@/features/attendance";
 import { buildBranchFilter } from "@/features/auth/services/access-policy.service";
 import { ACADEMIC_PERIOD } from "@/features/learning/constants/academic.const";
+import type { BatchRejection } from "@/features/schedule/constants/schedule-batch.const";
 import {
   createScheduleRecord,
+  createScheduleRecords,
   deleteScheduleRecord,
   findOverlappingSchedules,
   findScheduleById,
@@ -18,6 +21,7 @@ import type {
   ScheduleCreateInput,
   ScheduleUpdateInput,
 } from "@/features/schedule/schemas/schedule.schema";
+import { findOverlapInBatch } from "@/features/schedule/services/schedule-batch-policy.service";
 import {
   canManageSchedule,
   resolveClassScope,
@@ -42,6 +46,10 @@ export type CreateScheduleOutcome =
       readonly branchCode: string;
     }
   | { readonly status: "class_overlap" | Exclude<TeacherFailure, "teacher_branch_mismatch"> };
+
+export type CreateBatchOutcome =
+  | { readonly status: "created"; readonly savedCount: number; readonly branchCodes: readonly string[] }
+  | { readonly status: "rejected"; readonly rowNumber: number; readonly reason: BatchRejection };
 
 export type UpdateScheduleFailure =
   | {
@@ -70,6 +78,12 @@ type TeacherResolution =
   | { readonly status: "resolved"; readonly teacher: TeacherChange | null }
   | { readonly status: TeacherFailure };
 
+interface ResolvedBatchRow {
+  readonly input: ScheduleCreateInput;
+  readonly teacher: TeacherChange;
+  readonly branchCode: string;
+}
+
 function pickChange<T>(requested: T | undefined, current: T): T | undefined {
   return requested !== undefined && requested !== current ? requested : undefined;
 }
@@ -85,6 +99,10 @@ function getAcademicPeriodRange(): DateRange {
     start: timeUtil.getDayRange(ACADEMIC_PERIOD.START).start,
     end: timeUtil.getDayRange(ACADEMIC_PERIOD.END).end,
   };
+}
+
+function rejectRow(index: number, reason: BatchRejection): CreateBatchOutcome {
+  return { status: "rejected", rowNumber: index + 1, reason };
 }
 
 /** Bentrokan jam pada guru yang sama hanya dicatat (tidak memblokir): guru bisa mengajar paralel. */
@@ -173,6 +191,83 @@ export async function createSchedule(
   });
 
   return { status: "created", scheduleId: id, teacherId: teacher.id, branchCode };
+}
+
+/** Semua atau tidak sama sekali. Cabang tiap jadwal mengikuti cabang gurunya (aturan yang sama dengan createSchedule). */
+export async function createSchedulesBatch(
+  actor: ScheduleActor,
+  inputs: readonly ScheduleCreateInput[],
+): Promise<CreateBatchOutcome> {
+  const lookups = new Map<string, Awaited<ReturnType<typeof findTeacherByCodeOrName>>>();
+  const resolved: ResolvedBatchRow[] = [];
+
+  for (const [index, input] of inputs.entries()) {
+    const cacheKey = input.teacher.trim().toUpperCase();
+    const lookup =
+      lookups.get(cacheKey) ??
+      (await findTeacherByCodeOrName({
+        keyword: input.teacher,
+        branchFilter: buildBranchFilter(actor),
+        allowNameMatch: false,
+      }));
+    lookups.set(cacheKey, lookup);
+
+    if (lookup.status !== "found") {
+      return rejectRow(index, lookup.status === "ambiguous" ? "teacher_ambiguous" : "teacher_not_found");
+    }
+    const teacher = toTeacherChange(lookup.teacher);
+    if (teacher === null) return rejectRow(index, "teacher_without_code");
+
+    resolved.push({ input, teacher, branchCode: lookup.teacher.branchCode });
+  }
+
+  const overlapRow = findOverlapInBatch(
+    resolved.map(({ input, branchCode }) => ({
+      branchCode,
+      targetClass: input.targetClass,
+      date: input.date,
+      startTime: input.startTime,
+      endTime: input.endTime,
+    })),
+  );
+  if (overlapRow !== null) return rejectRow(overlapRow - 1, "overlap_in_batch");
+
+  for (const [index, { input, teacher, branchCode }] of resolved.entries()) {
+    const classOverlaps = await findOverlappingSchedules({
+      scope: { branchCode, targetClass: input.targetClass },
+      dayRange: timeUtil.getDayRange(input.date),
+      startTime: input.startTime,
+      endTime: input.endTime,
+    });
+    if (classOverlaps.length > 0) return rejectRow(index, "class_overlap");
+
+    await warnAboutTeacherClash({
+      teacherId: teacher.id,
+      dateKey: input.date,
+      startTime: input.startTime,
+      endTime: input.endTime,
+    });
+  }
+
+  const savedCount = await runInTransaction((session) =>
+    createScheduleRecords(
+      resolved.map(({ input, teacher, branchCode }) => ({
+        branchCode,
+        teacherId: teacher.id,
+        teacherName: teacher.name,
+        teacherCode: teacher.code,
+        dateKey: input.date,
+        subjectName: input.subjectName,
+        targetClass: input.targetClass,
+        meetingNumber: input.meetingNumber,
+        startTime: input.startTime,
+        endTime: input.endTime,
+      })),
+      session,
+    ),
+  );
+
+  return { status: "created", savedCount, branchCodes: [...new Set(resolved.map(({ branchCode }) => branchCode))] };
 }
 
 async function resolveTeacherChange(

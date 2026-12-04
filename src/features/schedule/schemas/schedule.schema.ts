@@ -4,6 +4,7 @@ import {
   CLASS_OPTIONS,
   SUBJECT_OPTIONS,
 } from "@/features/learning/constants/academic.const";
+import { SCHEDULE_BATCH_MESSAGE } from "@/features/schedule/constants/schedule-batch.const";
 import { SCHEDULE_LIMIT } from "@/features/schedule/constants/schedule-limit.const";
 import { TIME_PATTERN } from "@/shared/constants/time.const";
 import { isDateKey } from "@/shared/utils/date-key.util";
@@ -109,3 +110,37 @@ export const scheduleListInputSchema = z.object({
   to: z.preprocess(blankToUndefined, dateKeyInputSchema.optional()),
 });
 export type ScheduleListInput = z.infer<typeof scheduleListInputSchema>;
+
+export type ScheduleBatchParseResult =
+  | { readonly ok: true; readonly rows: readonly ScheduleCreateInput[] }
+
+  | { readonly ok: false; readonly rowNumber: number | null; readonly message: string };
+
+/** Berhenti di baris pertama yang tidak valid, dengan nomor barisnya. */
+export function parseScheduleBatch(input: unknown): ScheduleBatchParseResult {
+  if (!Array.isArray(input) || input.length === 0) {
+    return { ok: false, rowNumber: null, message: SCHEDULE_BATCH_MESSAGE.EMPTY };
+  }
+  if (input.length > SCHEDULE_LIMIT.MAX_BATCH_SCHEDULES) {
+    return {
+      ok: false,
+      rowNumber: null,
+      message: SCHEDULE_BATCH_MESSAGE.TOO_MANY(SCHEDULE_LIMIT.MAX_BATCH_SCHEDULES),
+    };
+  }
+
+  const rows: ScheduleCreateInput[] = [];
+  for (const [index, row] of input.entries()) {
+    const parsed = scheduleCreateSchema.safeParse(row);
+    if (!parsed.success) {
+      return {
+        ok: false,
+        rowNumber: index + 1,
+        message: parsed.error.issues[0]?.message ?? "Data tidak valid.",
+      };
+    }
+    rows.push(parsed.data);
+  }
+
+  return { ok: true, rows };
+}

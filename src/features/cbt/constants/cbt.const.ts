@@ -6,7 +6,7 @@ export const QUIZ_STATUS = {
 export type QuizStatus = (typeof QUIZ_STATUS)[keyof typeof QUIZ_STATUS];
 
 /** Nilai kategori dan target adalah asumsi; migrasi 004 (langkah `values`) memverifikasinya terhadap database. */
-export const QUIZ_CATEGORY = { CLASS: "CLASS", INDEPENDENT: "INDEPENDENT" } as const;
+export const QUIZ_CATEGORY = { CLASS: "KELAS", INDEPENDENT: "MANDIRI" } as const;
 export type QuizCategory = (typeof QUIZ_CATEGORY)[keyof typeof QUIZ_CATEGORY];
 
 export const QUIZ_TARGET_TYPE = { CLASS: "CLASS", SPECIFIC_STUDENTS: "SPECIFIC_STUDENTS" } as const;
