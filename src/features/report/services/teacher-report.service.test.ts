@@ -60,7 +60,7 @@ describe("loadTeacherReport", () => {
     mocks.findUnlinkedClassSessions.mockResolvedValue([]);
     mocks.findConsultationSessionsOfTeacher.mockResolvedValue([]);
     mocks.findStaffAttendanceInRange.mockResolvedValue([]);
-    mocks.findStudentSummaries.mockResolvedValue(new Map([["s1", { name: "Budi", studentClass: "10-1" }]]));
+    mocks.findStudentSummaries.mockResolvedValue(new Map([["s1", { name: "Budi", studentClass: "10-1", branchCode: BRANCH }]]));
   });
 
   it.each([
@@ -101,17 +101,14 @@ describe("loadTeacherReport", () => {
     expect(mocks.findUnlinkedClassSessions).not.toHaveBeenCalled();
   });
 
-  it("computes the extra class minutes from extraConsulMinutes and lists the students behind them", async () => {
+  it("computes the extra class minutes from extraConsulMinutes and lists the extra counseling entries", async () => {
     const outcome = await loadTeacherReport(actor(), REQUEST);
 
     expect(outcome.status).toBe("ok");
     if (outcome.status !== "ok") return;
     expect(outcome.report.classes[0]).toMatchObject({ _id: "sch-1", status: "selesai", extraMinutes: 30 });
-    expect(outcome.report.extraCounselingStudents).toEqual([
-      expect.objectContaining({
-        _id: "x1", scheduleId: "sch-1", extraConsulMinutes: 30, extraMinutes: 30,
-        studentId: { _id: "s1", name: "Budi", studentClass: "10-1" },
-      }),
+    expect(outcome.report.extraCounseling).toEqual([
+      { _id: "x1", scheduleId: "sch-1", subjectName: "Matematika", studentClass: "10-1", minutes: 30 },
     ]);
   });
 

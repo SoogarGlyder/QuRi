@@ -9,7 +9,6 @@ const mocks = vi.hoisted(() => ({
   findStudentsForDashboard: vi.fn(),
   findPersonLabels: vi.fn(),
   findSessionsInRange: vi.fn(),
-  findScheduleSummaries: vi.fn(),
   warn: vi.fn(),
 }));
 
@@ -25,14 +24,18 @@ vi.mock("@/features/attendance", async () => ({
   resolveSessionBranchCodes: (await import("@/features/attendance/repositories/study-points.pipeline")).resolveStudyPointsBranchCodes,
 }));
 vi.mock("@/features/schedule", async () => ({
-  findScheduleSummaries: mocks.findScheduleSummaries,
   resolveClassScope: (await import("@/features/schedule/services/schedule-policy.service")).resolveClassScope,
 }));
 
 const BRANCH = BRANCH_ID.CPT;
 const STUDENT = {
-  id: "s1", name: "Budi", username: "budi", participantId: "P1", studentClass: "10-1",
-  phoneNumber: "0812", status: "aktif", createdAt: new Date("2026-07-01T00:00:00.000Z"),
+  id: "s1",
+  name: "Budi",
+  username: "budi",
+  participantId: "P1",
+  studentClass: "10-1",
+  status: "aktif",
+  branchCode: BRANCH,
 };
 
 function actor(overrides: Partial<AuthContext> = {}): AuthContext {
@@ -60,9 +63,6 @@ describe("loadAdminDashboard", () => {
     mocks.findStudentsForDashboard.mockResolvedValue([STUDENT]);
     mocks.findSessionsInRange.mockResolvedValue({ rows: [sessionRow()], isTruncated: false });
     mocks.findPersonLabels.mockResolvedValue(new Map([["t1", { name: "Sari", teacherCode: "S01" }]]));
-    mocks.findScheduleSummaries.mockResolvedValue(
-      new Map([["sch-1", { subjectName: "Matematika", chapter: null, date: new Date(), teacherName: "Bu Sari", teacherCode: "S01" }]]),
-    );
   });
 
   it("returns an empty dashboard without querying sessions when there are no students", async () => {
@@ -120,9 +120,9 @@ describe("loadAdminDashboard", () => {
       startTime: "2026-10-05T07:35:00.000Z", endTime: "2026-10-05T09:00:00.000Z",
       extraConsulMinutes: 10, extraMinutes: 10,
       companionTeacherId: { _id: "t1", name: "Sari", teacherCode: "S01" },
-      scheduleId: { _id: "sch-1", teacherName: "Bu Sari", teacherCode: "S01" },
+      scheduleId: "sch-1",
     });
-    expect(data.students[0]).toMatchObject({ _id: "s1", studentIdNumber: "P1", createdAt: "2026-07-01T00:00:00.000Z" });
+    expect(data.students[0]).toMatchObject({ _id: "s1", studentIdNumber: "P1", branchCode: BRANCH });
   });
 
   it("drops sessions whose student is not in the list", async () => {

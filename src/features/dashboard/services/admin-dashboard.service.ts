@@ -12,11 +12,10 @@ import { resolveDashboardScope } from "@/features/dashboard/services/dashboard-s
 import type {
   AdminDashboardDataDTO,
   AdminDashboardSessionDTO,
-  AdminDashboardStudentDTO,
-  AdminSessionStudentDTO,
+  StudentDashboardDTO,
+  StudentHistoryDTO,
 } from "@/features/dashboard/types/dashboard.type";
 import { ACADEMIC_PERIOD } from "@/features/learning/constants/academic.const";
-import { findScheduleSummaries, type ScheduleSummary } from "@/features/schedule";
 import {
   findPersonLabels,
   findStudentsForDashboard,
@@ -32,7 +31,7 @@ export interface AdminDashboardOptions {
   readonly to?: string | undefined;
 }
 
-function toSessionStudent(student: DashboardStudent): AdminSessionStudentDTO {
+function toSessionStudent(student: DashboardStudent): StudentHistoryDTO {
   return {
     _id: student.id,
     name: student.name,
@@ -44,19 +43,14 @@ function toSessionStudent(student: DashboardStudent): AdminSessionStudentDTO {
   };
 }
 
-function toAdminStudent(student: DashboardStudent): AdminDashboardStudentDTO {
-  return {
-    ...toSessionStudent(student),
-    phoneNumber: student.phoneNumber,
-    createdAt: student.createdAt.toISOString(),
-  };
+function toAdminStudent(student: DashboardStudent): StudentDashboardDTO {
+  return { ...toSessionStudent(student), branchCode: student.branchCode };
 }
 
 function toAdminSession(
   row: SessionRow,
   student: DashboardStudent,
   companion: PersonLabel | undefined,
-  schedule: ScheduleSummary | undefined,
 ): AdminDashboardSessionDTO {
   return {
     _id: row.id,
@@ -79,16 +73,13 @@ function toAdminSession(
             name: companion?.name ?? row.companionTeacherName ?? undefined,
             teacherCode: companion?.teacherCode ?? undefined,
           },
-    scheduleId:
-      row.scheduleId === null || schedule === undefined
-        ? null
-        : { _id: row.scheduleId, teacherName: schedule.teacherName, teacherCode: schedule.teacherCode },
+    scheduleId: row.scheduleId,
   };
 }
 
 /**
- * Siswa dari `users`, sesi dari `attendance` (tanpa populate: nama dan kelas diambil dari daftar siswa).
- * Bawaan: seluruh tahun ajaran, dibatasi MAX_HISTORY_ITEMS baris terbaru dengan penanda `isTruncated`.
+- Siswa dari `users`, sesi dari `attendance` (tanpa populate: nama dan kelas diambil dari daftar siswa).
+- Bawaan: seluruh tahun ajaran, dibatasi MAX_HISTORY_ITEMS baris terbaru dengan penanda `isTruncated`.
  */
 export async function loadAdminDashboard(
   actor: AuthContext,
@@ -121,10 +112,9 @@ export async function loadAdminDashboard(
     });
   }
 
-  const [companions, schedules] = await Promise.all([
-    findPersonLabels(rows.flatMap(({ companionTeacherId }) => (companionTeacherId === null ? [] : [companionTeacherId]))),
-    findScheduleSummaries(rows.flatMap(({ scheduleId }) => (scheduleId === null ? [] : [scheduleId]))),
-  ]);
+  const companions = await findPersonLabels(
+    rows.flatMap(({ companionTeacherId }) => (companionTeacherId === null ? [] : [companionTeacherId])),
+  );
   const studentById = new Map(students.map((student) => [student.id, student] as const));
 
   return {
@@ -137,7 +127,6 @@ export async function loadAdminDashboard(
           row,
           student,
           row.companionTeacherId === null ? undefined : companions.get(row.companionTeacherId),
-          row.scheduleId === null ? undefined : schedules.get(row.scheduleId),
         ),
       ];
     }),

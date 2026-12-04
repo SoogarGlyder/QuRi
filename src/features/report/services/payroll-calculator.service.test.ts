@@ -3,19 +3,35 @@ import { describe, expect, it } from "vitest";
 import {
   buildPayrollClasses,
   calculateExtraClass,
+  cleanExtraSubject,
   type PayrollSchedule,
   type PayrollScheduleSource,
   type PayrollSession,
 } from "@/features/report/services/payroll-calculator.service";
 
-const SCHEDULE: PayrollSchedule = { id: "sch-1", targetClass: "10-1", subjectName: "Matematika", dateKey: "2026-10-05" };
+const SCHEDULE: PayrollSchedule = {
+  id: "sch-1",
+  targetClass: "10-1",
+  subjectName: "Matematika",
+  dateKey: "2026-10-05",
+  branchCode: "010101",
+};
 const START = new Date("2026-10-05T07:30:00.000Z"); // 14:30 WIB
 const END = new Date("2026-10-05T09:00:00.000Z");
 
 function session(overrides: Partial<PayrollSession> = {}): PayrollSession {
   return {
-    id: "x1", studentId: "s1", studentName: "Budi", scheduleId: "sch-1", subjectName: "Matematika",
-    startTime: START, endTime: END, extraConsulMinutes: 0, studentClass: "10-1", ...overrides,
+    id: "x1",
+    studentId: "s1",
+    studentName: "Budi",
+    scheduleId: "sch-1",
+    subjectName: "Matematika",
+    startTime: START,
+    endTime: END,
+    extraConsulMinutes: 0,
+    studentClass: "10-1",
+    studentBranchCode: "010101",
+    ...overrides,
   };
 }
 
@@ -40,12 +56,19 @@ describe("calculateExtraClass", () => {
     expect(calculateExtraClass([SCHEDULE], [session({ scheduleId: "sch-2", extraConsulMinutes: 30 })]).extraBySchedule.get("sch-1")).toBe(0);
   });
 
-  it("matches an unlinked session by Jakarta date, subject (any case), and the student's class", () => {
+  it("matches an unlinked session by branch, Jakarta date, subject (any case), and the student's class", () => {
     const unlinked = session({ scheduleId: null, subjectName: " matematika ", extraConsulMinutes: 20 });
 
     expect(calculateExtraClass([SCHEDULE], [unlinked]).extraBySchedule.get("sch-1")).toBe(20);
     expect(calculateExtraClass([SCHEDULE], [{ ...unlinked, studentClass: "10-2" }]).extraBySchedule.get("sch-1")).toBe(0);
     expect(calculateExtraClass([SCHEDULE], [{ ...unlinked, studentClass: null }]).extraBySchedule.get("sch-1")).toBe(0);
+  });
+
+  it("does not credit an unlinked session of a student from another branch", () => {
+    const foreign = session({ scheduleId: null, extraConsulMinutes: 20, studentBranchCode: "010401" });
+    const unknown = session({ id: "x2", scheduleId: null, extraConsulMinutes: 20, studentBranchCode: null });
+
+    expect(calculateExtraClass([SCHEDULE], [foreign, unknown]).extraBySchedule.get("sch-1")).toBe(0);
   });
 
   it("decides the date of an unlinked session in Jakarta, not in UTC", () => {
@@ -84,5 +107,16 @@ describe("buildPayrollClasses", () => {
 
     expect(classes.map(({ _id }) => _id)).toEqual(["sch-1"]);
     expect(skipped).toEqual([{ scheduleId: "bad", reason: "INVALID_TIME" }]);
+  });
+});
+
+describe("cleanExtraSubject", () => {
+  it.each([
+    ["Matematika (Extra)", "Matematika"],
+    ["Fisika", "Fisika"],
+    ["  (Extra)", "Umum"],
+    [null, "Umum"],
+  ])("%j → %j", (input, expected) => {
+    expect(cleanExtraSubject(input)).toBe(expected);
   });
 });

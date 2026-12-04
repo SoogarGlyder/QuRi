@@ -83,7 +83,7 @@ export interface TeacherAttendanceEntry {
   readonly clockOutTime?: string | null | undefined;
 }
 
-export interface AdminSessionStudentDTO {
+export interface StudentHistoryDTO {
   readonly _id: string;
   readonly name: string;
   readonly username: string;
@@ -94,14 +94,18 @@ export interface AdminSessionStudentDTO {
   readonly status: string;
 }
 
-export interface AdminDashboardStudentDTO extends AdminSessionStudentDTO {
+export interface StudentDashboardDTO extends StudentHistoryDTO {
+  readonly branchCode: string;
+}
+
+export interface AdminDashboardStudentDTO extends StudentHistoryDTO {
   readonly phoneNumber: string;
   readonly createdAt: string;
 }
 
 export interface AdminDashboardSessionDTO {
   readonly _id: string;
-  readonly studentId: AdminSessionStudentDTO;
+  readonly studentId: StudentHistoryDTO;
   readonly sessionType: string;
   readonly subjectName: string | null;
   readonly startTime: string;
@@ -114,11 +118,7 @@ export interface AdminDashboardSessionDTO {
   readonly extraMinutes: number;
   readonly testScore: number | null;
   readonly companionTeacherId: CompactPopulatedTeacher | null;
-  readonly scheduleId: {
-    readonly _id: string;
-    readonly teacherName: string;
-    readonly teacherCode: string;
-  } | null;
+  readonly scheduleId: string | null;
 }
 
 export interface AdminDashboardDataDTO {

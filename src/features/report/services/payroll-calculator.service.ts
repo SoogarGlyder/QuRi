@@ -5,15 +5,30 @@ import type { ScheduleRecord } from "@/features/schedule";
 import { SESSION_STATUS } from "@/features/attendance/constants/attendance.const";
 import { timeUtil } from "@/shared/utils/time.util";
 
+const LEGACY_EXTRA_SUFFIX = " (Extra)";
+const DEFAULT_SUBJECT_LABEL = "Umum";
+
+/** Sesi tambahan lama disimpan dengan mapel "Matematika (Extra)". */
+export function cleanExtraSubject(subject: string | null): string {
+  const cleaned = (subject ?? "").replace(LEGACY_EXTRA_SUFFIX, "").trim();
+
+  return cleaned === "" ? DEFAULT_SUBJECT_LABEL : cleaned;
+}
+
 export interface PayrollSchedule {
   readonly id: string;
   readonly targetClass: string;
   readonly subjectName: string;
   /** Tanggal jadwal ("YYYY-MM-DD", zona Jakarta). */
   readonly dateKey: string;
+  readonly branchCode: string;
 }
 
-export type PayrollSession = ClassSessionRow & { readonly studentClass: string | null };
+export type PayrollSession = ClassSessionRow & {
+  readonly studentClass: string | null;
+  /** Cabang SISWA: sesi lama berkode pusat tidak boleh dikreditkan ke guru cabang lain. */
+  readonly studentBranchCode: string | null;
+};
 
 export interface ExtraSessionMatch {
   readonly session: PayrollSession;
@@ -35,8 +50,8 @@ function normalizeSubject(subject: string | null): string {
   return (subject ?? "").trim().toLowerCase();
 }
 
-function buildUnlinkedKey(dateKey: string, subject: string | null, studentClass: string): string {
-  return `${dateKey}|${normalizeSubject(subject)}|${studentClass}`;
+function buildUnlinkedKey(branchCode: string, dateKey: string, subject: string | null, studentClass: string): string {
+  return `${branchCode}|${dateKey}|${normalizeSubject(subject)}|${studentClass}`;
 }
 
 function groupBy<T>(
@@ -58,9 +73,9 @@ function groupBy<T>(
 }
 
 /**
- * Menit kelas tambahan per jadwal = menit tambahan TERBESAR di antara sesi yang cocok.
- * Sesi tertaut dicocokkan lewat scheduleId; sesi tanpa tautan (data lama) lewat tanggal Jakarta,
- * mapel (tanpa membedakan huruf besar-kecil), dan kelas siswa. Sesi tanpa jam selesai diabaikan.
+- Menit kelas tambahan per jadwal = menit tambahan TERBESAR di antara sesi yang cocok.
+- Sesi tertaut dicocokkan lewat scheduleId; sesi tanpa tautan (data lama) lewat cabang siswa, tanggal Jakarta,
+- mapel (tanpa membedakan huruf besar-kecil), dan kelas siswa. Sesi tanpa jam selesai diabaikan.
  */
 export function calculateExtraClass(
   schedules: readonly PayrollSchedule[],
@@ -70,17 +85,17 @@ export function calculateExtraClass(
   const linked = groupBy(finishedSessions, ({ scheduleId }) => scheduleId);
   const unlinked = groupBy(
     finishedSessions.filter(({ scheduleId }) => scheduleId === null),
-    ({ studentClass, subjectName, startTime }) =>
-      studentClass === null
+    ({ studentClass, studentBranchCode, subjectName, startTime }) =>
+      studentClass === null || studentBranchCode === null
         ? null
-        : buildUnlinkedKey(timeUtil.getJakartaDateString(startTime), subjectName, studentClass),
+        : buildUnlinkedKey(studentBranchCode, timeUtil.getJakartaDateString(startTime), subjectName, studentClass),
   );
 
   const matches = schedules.map((schedule) => ({
     schedule,
     sessions: [
       ...(linked.get(schedule.id) ?? []),
-      ...(unlinked.get(buildUnlinkedKey(schedule.dateKey, schedule.subjectName, schedule.targetClass)) ?? []),
+      ...(unlinked.get(buildUnlinkedKey(schedule.branchCode, schedule.dateKey, schedule.subjectName, schedule.targetClass)) ?? []),
     ],
   }));
 

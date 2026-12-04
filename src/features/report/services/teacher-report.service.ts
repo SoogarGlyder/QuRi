@@ -15,13 +15,14 @@ import type { AuthContext } from "@/features/auth/services/guard.service";
 import {
   buildPayrollClasses,
   calculateExtraClass,
+  cleanExtraSubject,
   type PayrollSession,
 } from "@/features/report/services/payroll-calculator.service";
 import { canViewTeacherPayroll } from "@/features/report/services/report-access-policy.service";
 import type {
   PayrollAttendanceDTO,
   PayrollConsultationDTO,
-  PayrollExtraStudentDTO,
+  PayrollExtraDTO,
   ReportRequest,
   ReportStudentRef,
   TeacherReportDTO,
@@ -64,6 +65,7 @@ function toConsultationDto(row: SessionRow, student: StudentProfile | undefined)
     lateMinutes: row.lateMinutes,
     extraConsulMinutes: row.extraConsulMinutes,
     extraMinutes: row.extraConsulMinutes,
+    studentClass: student?.studentClass ?? "-",
   };
 }
 
@@ -85,8 +87,8 @@ function toAttendanceDto(row: StaffAttendanceRow, teacherCode: string | null): P
 }
 
 /**
- * Periode staf: potongan 29 sampai 28 (zona Jakarta). Aturan honor dipertahankan: kelas dihitung selesai
- * bila jurnal terisi, dan kelas tambahan = menit tambahan terbesar per jadwal.
+- Periode staf: potongan 29 sampai 28 (zona Jakarta). Aturan honor dipertahankan: kelas dihitung selesai
+- bila jurnal terisi, dan kelas tambahan = menit tambahan terbesar per jadwal.
  */
 export async function loadTeacherReport(
   actor: AuthContext,
@@ -127,30 +129,30 @@ export async function loadTeacherReport(
     ]),
   ]);
 
-  const sessions: readonly PayrollSession[] = [...linked, ...unlinked].map((row) => ({
-    ...row,
-    studentClass: students.get(row.studentId)?.studentClass ?? null,
-  }));
+  const sessions: readonly PayrollSession[] = [...linked, ...unlinked].map((row) => {
+    const student = students.get(row.studentId);
+
+    return { ...row, studentClass: student?.studentClass ?? null, studentBranchCode: student?.branchCode ?? null };
+  });
+
   const { extraBySchedule, extraSessions } = calculateExtraClass(
     schedules.map((schedule) => ({
       id: schedule.id,
       targetClass: schedule.targetClass,
       subjectName: schedule.subjectName,
       dateKey: timeUtil.getJakartaDateString(schedule.date),
+      branchCode: schedule.branchCode,
     })),
     sessions,
   );
   const { classes, skipped } = buildPayrollClasses(schedules, extraBySchedule);
 
-  const extraStudents: readonly PayrollExtraStudentDTO[] = extraSessions.map(({ session, scheduleId }) => ({
+  const extraCounseling: readonly PayrollExtraDTO[] = extraSessions.map(({ session, scheduleId }) => ({
     _id: session.id,
     scheduleId,
-    studentId: toStudentRef(session.studentId, students.get(session.studentId), session.studentName),
-    subjectName: session.subjectName,
-    startTime: session.startTime.toISOString(),
-    endTime: session.endTime?.toISOString() ?? null,
-    extraConsulMinutes: session.extraConsulMinutes,
-    extraMinutes: session.extraConsulMinutes,
+    subjectName: cleanExtraSubject(session.subjectName),
+    studentClass: session.studentClass ?? "-",
+    minutes: session.extraConsulMinutes,
   }));
 
   return {
@@ -168,7 +170,7 @@ export async function loadTeacherReport(
       },
       classes,
       counseling: consultations.map((row) => toConsultationDto(row, students.get(row.studentId))),
-      extraCounselingStudents: extraStudents,
+      extraCounseling,
       attendance: attendance.map((row) => toAttendanceDto(row, profile.teacherCode)),
       skippedSchedules: skipped,
     },

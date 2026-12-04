@@ -68,18 +68,17 @@ export interface PayrollConsultationDTO {
   readonly extraConsulMinutes: number;
   /** @deprecated Gunakan extraConsulMinutes. */
   readonly extraMinutes: number;
+  /** Kelas siswa ("-" bila tidak diketahui). */
+  readonly studentClass: string;
 }
 
-export interface PayrollExtraStudentDTO {
+export interface PayrollExtraDTO {
   readonly _id: string;
   readonly scheduleId: string;
-  readonly studentId: ReportStudentRef;
-  readonly subjectName: string | null;
-  readonly startTime: string;
-  readonly endTime: string | null;
-  readonly extraConsulMinutes: number;
-  /** @deprecated Gunakan extraConsulMinutes. */
-  readonly extraMinutes: number;
+  /** Tanpa akhiran lama " (Extra)". */
+  readonly subjectName: string;
+  readonly studentClass: string;
+  readonly minutes: number;
 }
 
 export interface PayrollAttendanceDTO {
@@ -119,7 +118,7 @@ export interface TeacherReportDTO {
   readonly profile: TeacherReportProfileDTO;
   readonly classes: readonly PayrollClassDTO[];
   readonly counseling: readonly PayrollConsultationDTO[];
-  readonly extraCounselingStudents: readonly PayrollExtraStudentDTO[];
+  readonly extraCounseling: readonly PayrollExtraDTO[];
   readonly attendance: readonly PayrollAttendanceDTO[];
   /** Jadwal berjam tidak valid dilewati dan dilaporkan di sini (sebelumnya satu jadwal buruk menggagalkan seluruh rekap). */
   readonly skippedSchedules: readonly SkippedPayrollSchedule[];
