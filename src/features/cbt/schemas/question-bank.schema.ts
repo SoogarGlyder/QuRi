@@ -1,13 +1,25 @@
-import { z } from "zod";
+import { z, type ZodError } from "zod";
 
 import { isOfficialPhotoUrl } from "@/core/lib/official-photo-url";
 import { CBT_LIMIT } from "@/features/cbt/constants/cbt-limit.const";
-import { QUESTION_TYPE } from "@/features/cbt/constants/cbt.const";
-import { normalizeAnswer } from "@/features/cbt/services/quiz-grading.service";
+import { CBT_MESSAGE } from "@/features/cbt/constants/cbt-message.const";
+import { QUESTION_TYPE, QUIZ_BANK_LIMITS } from "@/features/cbt/constants/cbt.const";
 import { SUBJECT_OPTIONS } from "@/features/learning/constants/academic.const";
 import { isValidObjectId } from "@/shared/utils/validation.util";
 
 const VALID_SUBJECTS: ReadonlySet<string> = new Set<string>(SUBJECT_OPTIONS);
+const OPTION_LABELS = ["A", "B", "C", "D", "E"] as const;
+const VALID_OPTION_COUNTS: readonly number[] = [4, 5];
+const TRUE_FALSE_OPTIONS = [{ label: "A", text: "Benar" }, { label: "B", text: "Salah" }] as const;
+
+const DURATION_MESSAGE = `Durasi harus ${QUIZ_BANK_LIMITS.MIN_DURATION_MINUTES}-${QUIZ_BANK_LIMITS.MAX_DURATION_MINUTES} menit.`;
+const WEIGHT_MESSAGE = `bobot EXP harus bilangan bulat 0-${QUIZ_BANK_LIMITS.MAX_EXP_WEIGHT}.`;
+const IMAGE_MESSAGE = "URL gambar harus HTTPS dari penyimpanan resmi dan tidak terlalu panjang.";
+
+interface NormalizedOption {
+  readonly label: string;
+  readonly text: string;
+}
 
 export const objectIdSchema = z
   .string()
@@ -20,101 +32,159 @@ const numberLike = (schema: z.ZodNumber) =>
 export const durationSchema = numberLike(
   z
     .number()
-    .int("Durasi harus bilangan bulat.")
-    .min(CBT_LIMIT.MIN_DURATION_MINUTES, `Durasi minimal ${CBT_LIMIT.MIN_DURATION_MINUTES} menit.`)
-    .max(CBT_LIMIT.MAX_DURATION_MINUTES, `Durasi maksimal ${CBT_LIMIT.MAX_DURATION_MINUTES} menit.`),
+    .int(DURATION_MESSAGE)
+    .min(QUIZ_BANK_LIMITS.MIN_DURATION_MINUTES, DURATION_MESSAGE)
+    .max(QUIZ_BANK_LIMITS.MAX_DURATION_MINUTES, DURATION_MESSAGE),
 );
 
-const optionSchema = z.object({
-  label: z.string().trim().min(1, "Label opsi wajib diisi.").max(CBT_LIMIT.MAX_OPTION_LABEL_LENGTH),
-  text: z.string().trim().min(1, "Teks opsi wajib diisi.").max(CBT_LIMIT.MAX_OPTION_TEXT_LENGTH),
-});
+/** Teks yang terlihat dari HTML editor ("<p></p>" dianggap kosong). */
+export function getVisibleText(html: string): string {
+  return html.replace(/<[^>]*>/g, "").trim();
+}
 
 const imageUrlSchema = z
   .string()
-  .max(CBT_LIMIT.MAX_IMAGE_URL_LENGTH, "URL gambar terlalu panjang.")
-  .refine((value) => isOfficialPhotoUrl(value), { message: "URL gambar tidak valid." });
+  .max(QUIZ_BANK_LIMITS.MAX_IMAGE_URL, IMAGE_MESSAGE)
+  .refine((value) => isOfficialPhotoUrl(value), { message: IMAGE_MESSAGE });
 
 const questionBaseSchema = z.object({
   _id: objectIdSchema.optional(),
-  questionType: z
-    .enum([
-      QUESTION_TYPE.MULTIPLE_CHOICE,
-      QUESTION_TYPE.COMPLEX_MULTIPLE_CHOICE,
-      QUESTION_TYPE.TRUE_FALSE,
-      QUESTION_TYPE.SHORT_ANSWER,
-    ])
-    .default(QUESTION_TYPE.MULTIPLE_CHOICE),
-  questionText: z
-    .string()
-    .trim()
-    .min(1, "Teks soal wajib diisi.")
-    .max(CBT_LIMIT.MAX_QUESTION_TEXT_LENGTH, "Teks soal terlalu panjang."),
+  questionType: z.enum([
+    QUESTION_TYPE.MULTIPLE_CHOICE,
+    QUESTION_TYPE.COMPLEX_MULTIPLE_CHOICE,
+    QUESTION_TYPE.TRUE_FALSE,
+    QUESTION_TYPE.SHORT_ANSWER,
+  ]),
+  /** HTML dari editor. Sanitasi dilakukan di lapisan render (shared/utils/latex.util). */
+  questionText: z.string().trim().max(QUIZ_BANK_LIMITS.MAX_HTML, "pertanyaan terlalu panjang.").default(""),
   imageUrl: z
     .string()
     .trim()
     .nullish()
     .transform((value) => value || null)
     .pipe(imageUrlSchema.nullable()),
-  options: z.array(optionSchema).max(CBT_LIMIT.MAX_OPTIONS, "Terlalu banyak opsi jawaban.").default([]),
+  /** `label` dari klien diabaikan: label ditetapkan server menurut urutan (A sampai E). */
+  options: z
+    .array(z.object({ label: z.string().optional(), text: z.string().trim().default("") }))
+    .max(OPTION_LABELS.length, "jumlah opsi harus 4 atau 5.")
+    .default([]),
   correctAnswers: z
-    .array(z.string().trim().max(CBT_LIMIT.MAX_ANSWER_LENGTH))
-    .max(CBT_LIMIT.MAX_ANSWERS_PER_QUESTION)
+    .array(z.string().trim().max(QUIZ_BANK_LIMITS.MAX_OPTIONS, "kunci jawaban terlalu panjang."))
+    .max(CBT_LIMIT.MAX_ANSWERS_PER_QUESTION, "kunci jawaban terlalu banyak.")
+    .default([])
     .transform((answers) => answers.filter((answer) => answer !== "")),
   expWeight: numberLike(
-    z
-      .number()
-      .int("Bobot EXP harus bilangan bulat.")
-      .min(0, "Bobot EXP minimal 0.")
-      .max(CBT_LIMIT.MAX_EXP_WEIGHT, `Bobot EXP maksimal ${CBT_LIMIT.MAX_EXP_WEIGHT}.`),
+    z.number().int(WEIGHT_MESSAGE).min(0, WEIGHT_MESSAGE).max(QUIZ_BANK_LIMITS.MAX_EXP_WEIGHT, WEIGHT_MESSAGE),
   ).default(CBT_LIMIT.DEFAULT_EXP_WEIGHT),
   explanation: z
     .string()
     .trim()
-    .max(CBT_LIMIT.MAX_EXPLANATION_LENGTH, "Pembahasan terlalu panjang.")
+    .max(QUIZ_BANK_LIMITS.MAX_HTML, "pembahasan terlalu panjang.")
     .nullish()
     .transform((value) => value || null),
 });
 
+type BaseQuestion = z.output<typeof questionBaseSchema>;
+
+function withOptions(question: BaseQuestion, options: readonly NormalizedOption[]) {
+  return { ...question, options: options.map(({ label, text }) => ({ label, text })) };
+}
+
 export const questionInputSchema = questionBaseSchema
   .superRefine((question, context) => {
-    const isShortAnswer = question.questionType === QUESTION_TYPE.SHORT_ANSWER;
-    const addIssue = (path: string, message: string) =>
-      context.addIssue({ code: z.ZodIssueCode.custom, path: [path], message });
+    const addIssue = (path: readonly (string | number)[], message: string) =>
+      context.addIssue({ code: z.ZodIssueCode.custom, path: [...path], message });
 
-    if (question.correctAnswers.length === 0) addIssue("correctAnswers", "Kunci jawaban wajib diisi.");
-    if (isShortAnswer) return;
-
-    const labels = question.options.map(({ label }) => normalizeAnswer(label));
-    if (question.options.length < CBT_LIMIT.MIN_OPTIONS) {
-      addIssue("options", "Soal pilihan wajib memiliki minimal 2 opsi jawaban.");
+    if (getVisibleText(question.questionText) === "" && question.imageUrl === null) {
+      addIssue(["questionText"], "pertanyaan wajib diisi.");
     }
-    if (new Set(labels).size !== labels.length) addIssue("options", "Label opsi tidak boleh ganda.");
 
-    // Kunci boleh berupa label ("A") atau teks opsi: data lama bisa memakai salah satunya.
-    const knownAnswers = new Set(
-      question.options.flatMap(({ label, text }) => [normalizeAnswer(label), normalizeAnswer(text)]),
-    );
-    if (question.correctAnswers.some((answer) => !knownAnswers.has(normalizeAnswer(answer)))) {
-      addIssue("correctAnswers", "Kunci jawaban harus sesuai dengan salah satu opsi.");
-    }
-    if (question.questionType !== QUESTION_TYPE.COMPLEX_MULTIPLE_CHOICE && question.correctAnswers.length > 1) {
-      addIssue("correctAnswers", "Jenis soal ini hanya boleh memiliki satu kunci jawaban.");
+    const [firstKey] = question.correctAnswers;
+
+    switch (question.questionType) {
+      case QUESTION_TYPE.SHORT_ANSWER:
+        if (question.correctAnswers.length !== 1 || firstKey === undefined) {
+          addIssue(["correctAnswers"], "kunci isian wajib diisi.");
+        }
+        return;
+
+      case QUESTION_TYPE.TRUE_FALSE:
+        if (question.correctAnswers.length !== 1 || (firstKey !== "A" && firstKey !== "B")) {
+          addIssue(["correctAnswers"], "pilih Benar atau Salah sebagai kunci.");
+        }
+        return;
+
+      case QUESTION_TYPE.MULTIPLE_CHOICE:
+      case QUESTION_TYPE.COMPLEX_MULTIPLE_CHOICE: {
+        if (!VALID_OPTION_COUNTS.includes(question.options.length)) {
+          addIssue(["options"], "jumlah opsi harus 4 atau 5.");
+          return;
+        }
+
+        question.options.forEach((option, index) => {
+          const label = OPTION_LABELS[index];
+          if (option.text === "") addIssue(["options", index, "text"], `opsi ${label} wajib diisi.`);
+          else if (option.text.length > QUIZ_BANK_LIMITS.MAX_OPTIONS) {
+            addIssue(["options", index, "text"], `opsi ${label} terlalu panjang.`);
+          }
+        });
+
+        const validLabels = new Set<string>(OPTION_LABELS.slice(0, question.options.length));
+        const uniqueKeys = new Set(question.correctAnswers);
+
+        if (uniqueKeys.size === 0 || [...uniqueKeys].some((key) => !validLabels.has(key))) {
+          addIssue(["correctAnswers"], "kunci jawaban harus salah satu opsi yang ada.");
+        } else if (question.questionType === QUESTION_TYPE.MULTIPLE_CHOICE && uniqueKeys.size !== 1) {
+          addIssue(["correctAnswers"], "pilihan ganda hanya boleh punya 1 kunci.");
+        }
+      }
     }
   })
-  .transform((question) =>
-    question.questionType === QUESTION_TYPE.SHORT_ANSWER ? { ...question, options: [] } : question
-  );
+  .transform((question) => {
+    switch (question.questionType) {
+      case QUESTION_TYPE.SHORT_ANSWER:
+        return withOptions(question, []);
+      case QUESTION_TYPE.TRUE_FALSE:
+        return withOptions(question, TRUE_FALSE_OPTIONS);
+      default:
+        return {
+          ...withOptions(
+            question,
+            question.options.map((option, index) => ({ label: OPTION_LABELS[index] ?? "", text: option.text })),
+          ),
+          correctAnswers: [...new Set(question.correctAnswers)].sort(),
+        };
+    }
+  });
 export type QuestionInput = z.infer<typeof questionInputSchema>;
 
 export const questionBankPayloadSchema = z.object({
-  title: z.string().trim().min(1, "Judul wajib diisi.").max(CBT_LIMIT.MAX_TITLE_LENGTH, "Judul terlalu panjang."),
+  title: z
+    .string()
+    .trim()
+    .min(1, "Judul Master Soal wajib diisi.")
+    .max(QUIZ_BANK_LIMITS.MAX_TITLE, "Judul terlalu panjang."),
   subjectName: z
     .string()
     .trim()
     .refine((value) => VALID_SUBJECTS.has(value), { message: "Mata pelajaran tidak valid." }),
   durationMinutes: durationSchema.optional(),
-  questions: z.array(questionInputSchema).max(CBT_LIMIT.MAX_QUESTIONS, "Terlalu banyak soal."),
+  questions: z
+    .array(questionInputSchema)
+    .min(1, "Minimal harus ada 1 soal.")
+    .max(QUIZ_BANK_LIMITS.MAX_QUESTIONS, `Maksimal ${QUIZ_BANK_LIMITS.MAX_QUESTIONS} soal per paket.`),
   isOfficial: z.boolean().optional(),
 });
 export type QuestionBankPayload = z.infer<typeof questionBankPayloadSchema>;
+
+/** Pesan pertama, dengan "Soal #n:" untuk galat di dalam daftar soal (sama dengan layanan lama tim). */
+export function describeFirstIssue(error: ZodError): string {
+  const issue = error.issues[0];
+  if (issue === undefined) return CBT_MESSAGE.INVALID_INPUT;
+
+  const [section, index] = issue.path;
+
+  return section === "questions" && typeof index === "number"
+    ? `Soal #${index + 1}: ${issue.message}`
+    : issue.message;
+}

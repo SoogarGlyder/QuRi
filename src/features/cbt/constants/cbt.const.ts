@@ -36,3 +36,15 @@ export type RadarStatus = (typeof RADAR_STATUS)[keyof typeof RADAR_STATUS];
 
 /** Rute halaman guru yang datanya bergantung pada kuis. */
 export const CBT_PATH = { RADAR: "/teacher/cbt-radar", TASK: "/teacher/task" } as const;
+
+export const QUIZ_BANK_LIMITS = {
+  MIN_DURATION_MINUTES: 1,
+  MAX_DURATION_MINUTES: 180,
+  MAX_QUESTIONS: 200,
+  MAX_TITLE: 255,
+  MAX_HTML: 5_000,
+  MAX_OPTIONS: 1_000,
+  MAX_IMAGE_URL: 500,
+  MAX_EXP_WEIGHT: 100,
+} as const;
+export type QuizBankLimits = (typeof QUIZ_BANK_LIMITS)[keyof typeof QUIZ_BANK_LIMITS];

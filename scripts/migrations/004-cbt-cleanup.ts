@@ -1,23 +1,24 @@
 /**
- * Pembersihan data CBT. Default DRY-RUN.
+- Pembersihan data CBT. Default DRY-RUN.
  *
- *   npm run db:migrate:cbt                        (dry-run semua langkah)
- *   npm run db:migrate:cbt -- --apply             (tulis: types, branch, counts)
- *   npm run db:migrate:cbt -- --steps=values      (hanya periksa nilai enum; WAJIB lulus sebelum deploy)
+-   npm run db:migrate:cbt                        (dry-run semua langkah)
+-   npm run db:migrate:cbt -- --apply             (tulis: types, branch, counts)
+-   npm run db:migrate:cbt -- --steps=values      (hanya periksa nilai enum; WAJIB lulus sebelum deploy)
  *
- * Langkah:
- *   types       migrasi tipe soal lama ke konstanta baru (ESSAY -> SHORT_ANSWER, BS -> TRUE_FALSE)
- *   values      LAPORAN: nilai di database yang tidak dikenal konstanta (exit code 1 bila ada yang kritis)
- *   branch      isi branchCode kuis kelas dari JADWALNYA, dan branchCode hasil dari cabang siswa
- *               (jalankan migrasi 003 jadwal lebih dulu, karena cabang jadwal menjadi acuan)
- *   counts      isi questionCount hasil dari jumlah soal kuisnya saat ini (perkiraan untuk data lama)
- *   partial     LAPORAN: pengumpulan parsial (jawaban lebih sedikit dari soal): skor lama mungkin menggelembung
- *   duplicates  LAPORAN: kuis kelas ganda per jadwal (harus nol sebelum indeks unik dibuat)
- *   nokey       LAPORAN: soal tanpa kunci jawaban
- *   weights     LAPORAN: bobot EXP di luar batas
+- Langkah:
+-   types       migrasi tipe soal lama ke konstanta baru (ESSAY -> SHORT_ANSWER, BS -> TRUE_FALSE)
+-   values      LAPORAN: nilai di database yang tidak dikenal konstanta (exit code 1 bila ada yang kritis)
+-   branch      isi branchCode kuis kelas dari JADWALNYA, dan branchCode hasil dari cabang siswa
+-               (jalankan migrasi 003 jadwal lebih dulu, karena cabang jadwal menjadi acuan)
+-   counts      isi questionCount hasil dari jumlah soal kuisnya saat ini (perkiraan untuk data lama)
+-   partial     LAPORAN: pengumpulan parsial (jawaban lebih sedikit dari soal): skor lama mungkin menggelembung
+-   duplicates  LAPORAN: kuis kelas ganda per jadwal (harus nol sebelum indeks unik dibuat)
+-   nokey       LAPORAN: soal tanpa kunci jawaban
+-   weights     LAPORAN: bobot EXP di luar batas
+-   shapes      LAPORAN: bentuk struktur soal yang tidak sesuai standar (opsi/kunci)
  *
- * branchCode bersifat immutable di model, jadi ditulis lewat $merge (di sisi server).
- * Membutuhkan MongoDB 5.0+ ($lookup dengan localField + pipeline).
+- branchCode bersifat immutable di model, jadi ditulis lewat $merge (di sisi server).
+- Membutuhkan MongoDB 5.0+ ($lookup dengan localField + pipeline).
  */
 
 import mongoose from "mongoose";
@@ -37,7 +38,7 @@ import Schedule from "@/features/schedule/schedule.model";
 import User from "@/features/users/models/user.model";
 
 // 1. Tipe langkah dan urutan: "types" dijalankan SEBELUM "values"
-type StepName = "types" | "values" | "branch" | "counts" | "partial" | "duplicates" | "nokey" | "weights";
+type StepName = "types" | "values" | "branch" | "counts" | "partial" | "duplicates" | "nokey" | "weights" | "shapes";
 type MongoCollection = mongoose.mongo.Collection;
 
 interface StepReport {
@@ -58,7 +59,7 @@ interface ValueCheck {
 }
 
 const ALL_STEPS: readonly StepName[] = [
-  "types", "values", "branch", "counts", "partial", "duplicates", "nokey", "weights",
+  "types", "values", "branch", "counts", "partial", "duplicates", "nokey", "weights", "shapes",
 ];
 const SAMPLE_SIZE = 10;
 
@@ -366,6 +367,47 @@ async function runWeightsStep(): Promise<StepReport> {
   };
 }
 
+async function runShapesStep(): Promise<StepReport> {
+  const choiceTypes = [QUESTION_TYPE.MULTIPLE_CHOICE, QUESTION_TYPE.COMPLEX_MULTIPLE_CHOICE];
+  const checks: readonly { readonly label: string; readonly match: Record<string, unknown> }[] = [
+    {
+      label: "pilihan ganda dengan jumlah opsi bukan 4 atau 5",
+      match: {
+        "questions.questionType": { $in: choiceTypes },
+        $expr: { $not: [{ $in: [{ $size: { $ifNull: ["$questions.options", []] } }, [4, 5]] }] },
+      },
+    },
+    {
+      label: "isian dengan jumlah kunci bukan satu",
+      match: {
+        "questions.questionType": QUESTION_TYPE.SHORT_ANSWER,
+        $expr: { $ne: [{ $size: { $ifNull: ["$questions.correctAnswers", []] } }, 1] },
+      },
+    },
+    {
+      label: "benar/salah dengan jumlah opsi bukan dua",
+      match: {
+        "questions.questionType": QUESTION_TYPE.TRUE_FALSE,
+        $expr: { $ne: [{ $size: { $ifNull: ["$questions.options", []] } }, 2] },
+      },
+    },
+  ];
+
+  const counted = await Promise.all(
+    checks.map(async ({ label, match }) => ({
+      label,
+      total: await countQuestionsMatching(QuestionBank.collection, { $match: match } as mongoose.PipelineStage),
+    })),
+  );
+
+  return {
+    step: "shapes",
+    matched: counted.reduce((sum, { total }) => sum + total, 0),
+    changed: 0,
+    notes: counted.filter(({ total }) => total > 0).map(({ label, total }) => `bank soal: ${label} = ${total} soal`),
+  };
+}
+
 const STEP_RUNNERS: Readonly<Record<StepName, (isApply: boolean) => Promise<StepReport>>> = {
   types: runTypesStep,
   values: () => runValuesStep(),
@@ -375,6 +417,7 @@ const STEP_RUNNERS: Readonly<Record<StepName, (isApply: boolean) => Promise<Step
   duplicates: () => runDuplicatesStep(),
   nokey: () => runNoKeyStep(),
   weights: () => runWeightsStep(),
+  shapes: () => runShapesStep(),
 };
 
 async function main(): Promise<void> {

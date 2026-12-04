@@ -5,11 +5,13 @@ import {
   responseUtil,
   type ApiResponse,
 } from "@/core/api/response.util";
+import { toFieldErrors } from "@/core/api/zod-error.util";
 import { createLogger } from "@/core/observability/logger";
 import { authorizeTeacher } from "@/features/auth/services/guard.service";
 import { CBT_MESSAGE } from "@/features/cbt/constants/cbt-message.const";
 import type { QuestionType } from "@/features/cbt/constants/cbt.const";
 import {
+  describeFirstIssue,
   objectIdSchema,
   questionBankPayloadSchema,
 } from "@/features/cbt/schemas/question-bank.schema";
@@ -161,7 +163,12 @@ export async function saveQuestionBank(
   if (parsedId !== null && !parsedId.success) return buildInvalidIdResponse();
 
   const parsedPayload = questionBankPayloadSchema.safeParse(payload);
-  if (!parsedPayload.success) return buildValidationResponse(parsedPayload.error);
+  if (!parsedPayload.success) {
+    return responseUtil.validationError(
+      describeFirstIssue(parsedPayload.error),
+      toFieldErrors(parsedPayload.error),
+    );
+  }
 
   return runCbtTask(
     "save a question bank",
