@@ -72,6 +72,7 @@ export interface QuizAvailabilityDTO {
 export interface ExplanationQuestionItemDTO extends QuizQuestionItemDTO {
   readonly correctAnswers?: string | readonly string[];
   readonly explanation?: string;
+  readonly isCorrect?: boolean;
 }
 
 export interface QuizExplanationDTO {
@@ -141,7 +142,7 @@ export async function getQuizQuestions(quizId: string): Promise<ApiResponse<Quiz
           return responseUtil.error(CBT_MESSAGE.ALREADY_SUBMITTED, null, ERROR_CODE.DUPLICATE);
         case "time_over":
           refreshStudentCbtViews();
-          return responseUtil.error(CBT_MESSAGE.TIME_OVER);
+          return responseUtil.error(CBT_MESSAGE.TIMED_OUT, null, ERROR_CODE.TIMED_OUT);
         case "denied":
           logger.warn("Quiz access denied.", {
             studentId: student.userId,
@@ -202,7 +203,7 @@ export async function submitQuiz(
             quizId: parsedId.data,
           });
           refreshStudentCbtViews();
-          return responseUtil.error(CBT_MESSAGE.TIMED_OUT);
+          return responseUtil.error(CBT_MESSAGE.TIMED_OUT, null, ERROR_CODE.TIMED_OUT);
         case "submitted":
           logger.info("Quiz submitted.", {
             studentId: student.userId,
@@ -281,7 +282,7 @@ export async function getQuizExplanation(
       if (outcome.status === "quiz_missing") return responseUtil.error("Soal asli telah dihapus.");
 
       return responseUtil.success(CBT_MESSAGE.EXPLANATION_LOADED, {
-        questions: outcome.entries.map(({ question }) => ({
+        questions: outcome.entries.map(({ question, isCorrect }) => ({
           ...toQuestionDto({
             id: question.id,
             questionType: question.questionType,
@@ -292,6 +293,7 @@ export async function getQuizExplanation(
           }),
           correctAnswers: question.correctAnswers,
           explanation: question.explanation ?? undefined,
+          isCorrect,
         })),
         studentAnswers: outcome.entries.map(({ studentAnswers }) =>
           studentAnswers.length > 1 ? studentAnswers : (studentAnswers[0] ?? ""),

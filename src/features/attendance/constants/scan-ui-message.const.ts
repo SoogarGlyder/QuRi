@@ -12,4 +12,9 @@ export const SCAN_UI_MESSAGE = {
   LOCATION_UNAVAILABLE: "Lokasi tidak tersedia. Pastikan GPS menyala.",
   LOCATION_TIMEOUT: "Lokasi terlalu lama didapat. Coba pindah ke tempat terbuka.",
   LOCATION_UNSUPPORTED: "Browser ini tidak mendukung lokasi.",
+  CAMERA_DENIED: "Izin kamera ditolak. Aktifkan izin kamera di pengaturan browser Anda.",
+  CAMERA_MISSING: "Kamera tidak ditemukan di perangkat ini.",
+  CAMERA_BUSY: "Kamera sedang dipakai aplikasi lain. Tutup aplikasi lain lalu coba lagi.",
+  CAMERA_INSECURE: "Kamera hanya bisa diakses lewat koneksi HTTPS yang aman.",
+  CAMERA_FAILED: "Gagal mengakses kamera. Periksa izin kamera di browser Anda.",
 } as const;

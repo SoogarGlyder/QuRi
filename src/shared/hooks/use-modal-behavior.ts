@@ -2,6 +2,11 @@
 
 import { useEffect, useRef, type RefObject } from "react";
 
+export interface ModalBehaviorOptions {
+  /** `false` untuk dialog yang tidak boleh ditutup dengan Escape (mis. ujian berjalan). Bawaan: true. */
+  readonly closeOnEscape?: boolean;
+}
+
 /**
  * Standard modal behavior: locks body scroll while open, closes when Escape is pressed,
  * and strictly traps focus inside the modal (Tab cannot escape to background content).
@@ -19,19 +24,27 @@ import { useEffect, useRef, type RefObject } from "react";
  */
 export function useModalBehavior<T extends HTMLElement = HTMLDivElement>(
   isOpen: boolean,
-  onClose: () => void
+  onClose: () => void,
+  options: ModalBehaviorOptions = {},
 ): RefObject<T | null> {
   const modalRef = useRef<T>(null);
+  const onCloseRef = useRef(onClose);
+  const closeOnEscapeRef = useRef(options.closeOnEscape !== false);
+
+  useEffect(() => {
+    onCloseRef.current = onClose;
+    closeOnEscapeRef.current = options.closeOnEscape !== false;
+  }, [onClose, options.closeOnEscape]);
 
   useEffect(() => {
     if (!isOpen) return;
-    
-    // BUG FIX (Restored from A'): Always store the previous overflow value instead of 
-    // blindly resetting to "auto". This prevents nested modals from unlocking the scroll 
+
+    // BUG FIX (Restored from A'): Always store the previous overflow value instead of
+    // blindly resetting to "auto". This prevents nested modals from unlocking the scroll
     // of their parent modal when they close.
     const previousOverflow = document.body.style.overflow;
     document.body.style.overflow = "hidden";
-    
+
     return () => {
       document.body.style.overflow = previousOverflow;
     };
@@ -42,16 +55,18 @@ export function useModalBehavior<T extends HTMLElement = HTMLDivElement>(
 
     const handleKeydown = (event: KeyboardEvent) => {
       if (event.key === "Escape") {
-        onClose();
+        if (!closeOnEscapeRef.current) return;
+        event.preventDefault();
+        onCloseRef.current();
         return;
       }
 
       if (event.key !== "Tab" || !modalRef.current) return;
 
       const focusableElements = modalRef.current.querySelectorAll<HTMLElement>(
-        'button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"])'
+        'button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"])',
       );
-      
+
       if (focusableElements.length === 0) return;
 
       const firstElement = focusableElements[0];
@@ -59,16 +74,16 @@ export function useModalBehavior<T extends HTMLElement = HTMLDivElement>(
 
       if (event.shiftKey && document.activeElement === firstElement) {
         event.preventDefault();
-        lastElement.focus();
+        lastElement?.focus();
       } else if (!event.shiftKey && document.activeElement === lastElement) {
         event.preventDefault();
-        firstElement.focus();
+        firstElement?.focus();
       }
     };
 
     document.addEventListener("keydown", handleKeydown);
     return () => document.removeEventListener("keydown", handleKeydown);
-  }, [isOpen, onClose]);
+  }, [isOpen]);
 
   return modalRef;
 }

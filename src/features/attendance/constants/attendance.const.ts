@@ -63,6 +63,8 @@ export const BARCODE_PREFIX = {
 
 export const STAFF_NAME_FALLBACK = "Staf Quantum";
 
+export const INDEPENDENT_COMPANION = "MANDIRI" as const;
+
 export const SCAN_MODE = { 
   CLASS:        "kelas", 
   CONSULTATION: "konsul" 

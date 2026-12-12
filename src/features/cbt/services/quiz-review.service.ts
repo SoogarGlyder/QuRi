@@ -32,6 +32,7 @@ export interface ExplanationEntry {
   readonly question: StoredQuestion;
   /** Jawaban siswa untuk soal ini (urutan sama dengan yang dilihat siswa saat mengerjakan). */
   readonly studentAnswers: readonly string[];
+  readonly isCorrect: boolean;
 }
 
 export type ExplanationOutcome =
@@ -116,7 +117,9 @@ export async function loadQuizExplanation(
   const entries = result.answers.flatMap((answer) => {
     const question = questionById.get(answer.questionId);
 
-    return question === undefined ? [] : [{ question, studentAnswers: answer.studentAnswers }];
+    return question === undefined
+      ? []
+      : [{ question, studentAnswers: answer.studentAnswers, isCorrect: answer.isCorrect }];
   });
 
   return { status: "ok", entries };

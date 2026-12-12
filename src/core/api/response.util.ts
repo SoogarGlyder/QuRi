@@ -10,6 +10,7 @@ export const ERROR_CODE = {
   PAYLOAD_TOO_LARGE: "PAYLOAD_TOO_LARGE",
   RATE_LIMITED: "RATE_LIMITED",
   VALIDATION_FAILED: "VALIDATION_FAILED",
+  TIMED_OUT: "TIMED_OUT",
 } as const;
 
 export type FieldErrors = Readonly<Record<string, readonly string[]>>;

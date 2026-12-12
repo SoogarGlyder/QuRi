@@ -60,26 +60,7 @@ export default function StudentApp({ student, history, schedule, todayMaterials,
       case "class":
         return <StudentClassTab student={student} schedule={schedule} history={history} />;
       case "scan":
-        return (
-          <StudentScanTab
-            scanMode={scanner.mode}
-            setScanMode={scanner.setMode}
-            scanResult={scanner.scanResult}
-            systemMessage={scanner.systemMessage}
-            isError={scanner.isError}
-            isLoading={scanner.isLoading}
-            selectedSubject={scanner.selectedSubject}
-            setSelectedSubject={scanner.setSelectedSubject}
-            selectedTeacher={scanner.selectedTeacher}
-            setSelectedTeacher={scanner.setSelectedTeacher}
-            teacherList={scanner.teachers}
-            hasActiveConsul={scanner.hasActiveConsultation}
-            hasActiveClass={scanner.hasActiveClass}
-            onBarcodeRead={scanner.onBarcodeRead}
-            onCameraError={scanner.onCameraError}
-            resetScanner={scanner.reset}
-          />
-        );
+        return <StudentScanTab scanner={scanner} />;
       case "consul":
         return <StudentConsulTab history={history} />;
       case "profile":

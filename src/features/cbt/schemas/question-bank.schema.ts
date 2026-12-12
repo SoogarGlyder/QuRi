@@ -5,7 +5,10 @@ import { CBT_LIMIT } from "@/features/cbt/constants/cbt-limit.const";
 import { CBT_MESSAGE } from "@/features/cbt/constants/cbt-message.const";
 import { QUESTION_TYPE, QUIZ_BANK_LIMITS } from "@/features/cbt/constants/cbt.const";
 import { SUBJECT_OPTIONS } from "@/features/learning/constants/academic.const";
+import { getVisibleText } from "@/shared/utils/html-text.util";
 import { isValidObjectId } from "@/shared/utils/validation.util";
+
+export { getVisibleText };
 
 const VALID_SUBJECTS: ReadonlySet<string> = new Set<string>(SUBJECT_OPTIONS);
 const OPTION_LABELS = ["A", "B", "C", "D", "E"] as const;
@@ -36,11 +39,6 @@ export const durationSchema = numberLike(
     .min(QUIZ_BANK_LIMITS.MIN_DURATION_MINUTES, DURATION_MESSAGE)
     .max(QUIZ_BANK_LIMITS.MAX_DURATION_MINUTES, DURATION_MESSAGE),
 );
-
-/** Teks yang terlihat dari HTML editor ("<p></p>" dianggap kosong). */
-export function getVisibleText(html: string): string {
-  return html.replace(/<[^>]*>/g, "").trim();
-}
 
 const imageUrlSchema = z
   .string()
