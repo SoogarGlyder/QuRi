@@ -1,97 +1,147 @@
 @import "tailwindcss";
-@import "tw-animate-css";
 
-@custom-variant dark (&:is(.dark *));
+/* ==========================================================================
+   1. TEMA TAILWIND V4
+   Nilai warna merek juga ada di shared/constants/brand.const.ts. Samakan keduanya.
+   ========================================================================== */
+@theme {
+  --color-brutal-black: #0f172a;
+  --color-brutal-blue: #2563eb;
+  --color-brutal-yellow: #facc15;
+  --color-brutal-red: #ff3366;
+  --color-brutal-light: #fdfbf7;
+  --color-brutal-bg-main: #e0f2fe;
 
-@theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
-  --color-main: var(--main);
-  --color-secondary-background: var(--secondary-background);
-  --color-main-foreground: var(--main-foreground);
-  --color-border: var(--border);
-  --color-ring: var(--ring);
-  --color-overlay: var(--overlay);
-  --color-chart-1: var(--chart-1);
-  --color-chart-2: var(--chart-2);
-  --color-chart-3: var(--chart-3);
-  --color-chart-4: var(--chart-4);
-  --color-chart-5: var(--chart-5);
-  --spacing-boxShadowX: 4px;
-  --spacing-boxShadowY: 4px;
-  --spacing-reverseBoxShadowX: -4px;
-  --spacing-reverseBoxShadowY: -4px;
-  --radius-base: 5px;
-  --font-weight-base: 500;
-  --font-weight-heading: 700;
-  --shadow-shadow: var(--shadow);
-  --animate-marquee: marquee 5s linear infinite;
-  --animate-marquee2: marquee2 5s linear infinite;
-  --color-chart-active-dot: var(--chart-active-dot);
-  --shadow: var(--shadow);
-  @keyframes marquee {
-  0% {
-    transform: translateX(0%);
-    }
-  100% {
-    transform: translateX(-100%);
-    }
-  }
-  @keyframes marquee2 {
-  0% {
-    transform: translateX(100%);
-    }
-  100% {
-    transform: translateX(0%);
-    }
-  }
+  --shadow-brutal: 4px 4px 0px var(--color-brutal-black);
+  --shadow-brutal-lg: 6px 6px 0px var(--color-brutal-black);
+  --shadow-brutal-xl: 8px 8px 0px var(--color-brutal-black);
+
+  --border-width-brutal: 3px;
+  --border-width-brutal-lg: 4px;
+
+  --font-premium: var(--font-encode-sans), "Apple Color Emoji", "Segoe UI Emoji", sans-serif;
+  --font-heading: var(--font-spartan), "Apple Color Emoji", "Segoe UI Emoji", sans-serif;
+
+  --animate-brutal-shimmer: brutalShimmer 1s linear infinite;
+  --animate-spin-slow: spin 15s linear infinite;
+  --animate-slide-up: slideUp 0.4s ease-out;
+  --animate-brutal-pop: brutalPop 0.3s ease-out;
+  --animate-brutal-pulse: brutalPulse 1s ease-in-out infinite;
 }
 
+/* ==========================================================================
+   2. DASAR
+   KEPUTUSAN SADAR: aplikasi SELALU terang, walau perangkat memakai mode gelap
+   (palet dan kontras Neo-Brutalism dirancang untuk mode terang). `only` mencegah
+   browser menggelapkan paksa. Ditambah `colorScheme: "light"` di viewport.
+   ========================================================================== */
 :root {
-  --background: hsl(214, 95%, 93%);
-  --secondary-background: oklch(100% 0 0);
-  --main: hsl(217, 100%, 66%);
-  --ring: oklch(0% 0 0);
-  --foreground: oklch(0% 0 0);
-  --main-foreground: oklch(0% 0 0);
-  --border: oklch(0% 0 0);
-  --overlay: oklch(0% 0 0 / 0.8);
-  --shadow: 4px 4px 0px 0px var(--border);
-  --chart-1: #5294FF;
-  --chart-2: #FF4D50;
-  --chart-3: #FACC00;
-  --chart-4: #05E17A;
-  --chart-5: #7A83FF;
-  --chart-active-dot: #000;
+  color-scheme: only light;
+  --background: var(--color-brutal-bg-main);
+  --foreground: var(--color-brutal-black);
 }
 
 @layer base {
   body {
-    font-weight: var(--font-weight-base);
+    background-color: var(--background);
     color: var(--foreground);
+    font-family: var(--font-premium);
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
   }
+
   h1, h2, h3, h4, h5, h6 {
-    font-weight: var(--font-weight-heading);
+    font-family: var(--font-heading);
+    letter-spacing: -0.5px;
   }
-}
-  body, .scrollbar {
-    --sb-track-color: #ffffff;
-    --sb-thumb-color: #000000;
-}
-  .scrollbar::-webkit-scrollbar {
-    width: 16px;
-}
-  .scrollbar::-webkit-scrollbar-track {
-    background: var(--sb-track-color);
-}
-  .scrollbar::-webkit-scrollbar-thumb {
-    background: var(--sb-thumb-color);
+
+  ::selection {
+    background-color: var(--color-brutal-red);
+    color: #ffffff;
+  }
+
+  /* KEPUTUSAN SADAR: scrollbar disembunyikan agar terasa seperti aplikasi (PWA). Konten tetap bisa digulir. */
+  ::-webkit-scrollbar {
+    display: none;
+  }
+  html {
+    scrollbar-width: none;
+    -ms-overflow-style: none;
+  }
 }
 
-@supports not selector(::-webkit-scrollbar) {
-  .scrollbar {
-    scrollbar-color: var(--sb-thumb-color) var(--sb-track-color);
+/* ==========================================================================
+   3. KOMPONEN BRUTAL (dapat dipakai dengan varian: hover:brutal-card)
+   ========================================================================== */
+@utility brutal-card {
+  @apply border-brutal border-brutal-black shadow-brutal rounded-xl;
+}
+
+@utility brutal-panel {
+  @apply border-brutal border-brutal-black shadow-brutal rounded-2xl;
+}
+
+@utility brutal-btn {
+  @apply border-brutal border-brutal-black shadow-brutal rounded-xl font-black uppercase tracking-wide cursor-pointer transition-all active:shadow-none disabled:cursor-not-allowed disabled:shadow-none;
+}
+
+/* Konten kaya dari editor (HTML Tiptap, rumus KaTeX). Preflight Tailwind menghapus gaya bawaan elemen. */
+@layer components {
+  .rich-content { overflow-wrap: anywhere; }
+  .rich-content p { @apply m-0 mb-2.5; }
+  .rich-content ul { @apply list-disc pl-5; }
+  .rich-content ol { @apply list-decimal pl-5; }
+  .rich-content img { @apply h-auto max-w-full rounded-md; }
+  .rich-content pre { @apply my-3 overflow-x-auto rounded-md bg-slate-100 p-3 text-sm; }
+  .rich-content code { @apply rounded-sm bg-slate-100 px-1 text-sm; }
+  .rich-content pre code { @apply bg-transparent p-0; }
+  .rich-content table { @apply my-4 block w-full max-w-full border-collapse overflow-x-auto; }
+  .rich-content td,
+  .rich-content th { @apply border-2 border-brutal-black p-2; }
+  .rich-content th { @apply bg-slate-100 text-left font-bold; }
+  .rich-content mark { @apply rounded-sm bg-yellow-200 px-1; }
+  .rich-content .katex-display { @apply overflow-x-auto overflow-y-hidden; }
+}
+
+/* ==========================================================================
+   4. KEYFRAMES
+   ========================================================================== */
+@keyframes brutalShimmer {
+  0% { background-position: 0 0; }
+  100% { background-position: 40px 40px; }
+}
+
+@keyframes slideUp {
+  from { opacity: 0; transform: translateY(20px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+@keyframes brutalPop {
+  0% { transform: translateY(100px) scale(0.9); opacity: 0; }
+  100% { transform: translateY(0) scale(1); opacity: 1; }
+}
+
+@keyframes brutalPulse {
+  0%, 100% { transform: scale(1); }
+  50% { transform: scale(1.05); }
+}
+
+/* Pengguna yang mematikan animasi di perangkatnya tidak boleh dipaksa melihat putaran dan kilatan. */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+/* ==========================================================================
+   5. CETAK TERISOLASI
+   Saat modal cetak (mis. ModalQr) terbuka, <body> mendapat kelas `is-printing`.
+   ========================================================================== */
+@media print {
+  body.is-printing > *:not(.print-area) {
+    display: none !important;
   }
 }

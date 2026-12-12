@@ -152,6 +152,8 @@ export interface BriefConsultationDTO {
 export interface TeacherDashboardDataDTO {
   readonly schedules: readonly ScheduleEntry[];
   readonly attendance: readonly TeacherAttendanceEntry[];
+  /** Rekaman hari kerja ini (tanggal Jakarta, dihitung server). `clockOut` kosong berarti masih bekerja. */
+  readonly todayAttendance: TeacherAttendanceEntry | null;
   readonly consultationStats: ConsultationStatsDTO;
   readonly consultationHistory: readonly BriefConsultationDTO[];
 }

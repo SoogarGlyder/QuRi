@@ -30,3 +30,5 @@ export type {
   TeacherLookup,
 } from "./repositories/user.repository";
 export type { StudentProfile } from "./schemas/user-record.schema";
+export { findCurrentUserProfile } from "./repositories/user.repository";
+export type { CurrentUserProfile } from "./repositories/user.repository";

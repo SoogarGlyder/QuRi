@@ -11,6 +11,7 @@ import { toAttendanceEntry, toScheduleEntry } from "@/features/dashboard/mappers
 import { summarizeConsultations } from "@/features/dashboard/services/consultation-stats.service";
 import type {
   BriefConsultationDTO,
+  TeacherAttendanceEntry,
   TeacherDashboardDataDTO,
 } from "@/features/dashboard/types/dashboard.type";
 import { findSchedulesOfTeacher } from "@/features/schedule";
@@ -28,6 +29,20 @@ function toBriefConsultation(row: SessionRow, student: StudentProfile | undefine
   };
 }
 
+function findTodayAttendance(
+  entries: readonly TeacherAttendanceEntry[],
+  jakartaDateString: string,
+): TeacherAttendanceEntry | null {
+  return (
+    entries.find((entry) => {
+      if (entry.workDate) return entry.workDate === jakartaDateString;
+      const parsedClockIn = new Date(entry.clockIn);
+      return !Number.isNaN(parsedClockIn.getTime()) &&
+        timeUtil.getJakartaDateString(parsedClockIn) === jakartaDateString;
+    }) ?? null
+  );
+}
+
 /** Periode staf: potongan tanggal 29 sampai 28 (zona Jakarta). Jadwal dicari lewat teacherId, bukan kode pengajar. */
 export async function loadTeacherDashboard(
   teacher: AuthContext,
@@ -43,9 +58,12 @@ export async function loadTeacherDashboard(
   ]);
   const students = await findStudentSummaries(consultations.map(({ studentId }) => studentId));
 
+  const attendanceEntries = attendance.map(toAttendanceEntry);
+
   return {
     schedules: schedules.map(toScheduleEntry),
-    attendance: attendance.map(toAttendanceEntry),
+    attendance: attendanceEntries,
+    todayAttendance: findTodayAttendance(attendanceEntries, timeUtil.getJakartaDateString(now)),
     consultationStats: summarizeConsultations(consultations),
     consultationHistory: consultations.map((row) => toBriefConsultation(row, students.get(row.studentId))),
   };

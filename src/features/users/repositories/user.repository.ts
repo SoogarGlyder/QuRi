@@ -694,12 +694,32 @@ export async function findActiveStudentsForLeaderboard(input: {
 }
 
 /** Setiap kunci field di sini dijaga tes terhadap schema User. */
+export const CURRENT_USER_FIELDS =
+  "name username participantId phoneNumber studentClass teacherCode branchCode role rank totalExp badges status createdAt updatedAt";
 export const DASHBOARD_STUDENT_FIELDS = "name username participantId studentClass status branchCode";
 export const PERSON_LABEL_FIELDS = "name teacherCode";
 export const STUDENT_REPORT_FIELDS =
   "name participantId studentClass studyDays sessionHour totalExp badges branchCode";
 export const TEACHER_REPORT_FIELDS =
   "name participantId teacherCode rank assignedClasses branchCode";
+
+export interface CurrentUserProfile {
+  readonly id: string;
+  readonly name: string;
+  readonly username: string;
+  readonly participantId: string;
+  readonly phoneNumber: string;
+  readonly studentClass: string | null;
+  readonly teacherCode: string | null;
+  readonly branchCode: string;
+  readonly role: UserRole;
+  readonly rank: TeacherRank | null;
+  readonly totalExp: number;
+  readonly badges: readonly { readonly badgeId: string; readonly earnedAt: Date }[];
+  readonly status: UserStatus;
+  readonly createdAt: Date;
+  readonly updatedAt: Date;
+}
 
 export interface DashboardStudent {
   readonly id: string;
@@ -736,6 +756,34 @@ export interface TeacherReportProfile {
   readonly rank: TeacherRank;
   readonly assignedClasses: readonly string[];
   readonly branchCode: string;
+}
+
+/** Profil milik pengguna yang sedang masuk, field yang dikirim ke klien dipilih eksplisit (tanpa hash dan metadata internal). */
+export async function findCurrentUserProfile(userId: string): Promise<CurrentUserProfile | null> {
+  if (!isValidObjectId(userId)) return null;
+
+  await connectToDatabase();
+
+  const userDocument = await User.findById(userId).select(CURRENT_USER_FIELDS).lean();
+  if (!userDocument) return null;
+
+  return {
+    id: userDocument._id.toString(),
+    name: userDocument.name,
+    username: userDocument.username,
+    participantId: userDocument.participantId,
+    phoneNumber: userDocument.phoneNumber ?? "",
+    studentClass: userDocument.studentClass ?? null,
+    teacherCode: userDocument.teacherCode ?? null,
+    branchCode: userDocument.branchCode,
+    role: userDocument.role,
+    rank: userDocument.rank ?? null,
+    totalExp: userDocument.totalExp ?? 0,
+    badges: (userDocument.badges ?? []).map((badge) => ({ badgeId: badge.badgeId, earnedAt: badge.earnedAt })),
+    status: userDocument.status,
+    createdAt: userDocument.createdAt,
+    updatedAt: userDocument.updatedAt,
+  };
 }
 
 /** Semua siswa (aktif maupun tidak) dalam cakupan cabang dan kelas. Kelas `null` berarti semua kelas. */

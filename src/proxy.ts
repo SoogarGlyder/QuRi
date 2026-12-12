@@ -50,6 +50,6 @@ export async function proxy(request: NextRequest): Promise<NextResponse> {
 // "/api/*" dikecualikan: setiap route handler WAJIB melakukan autentikasi dan otorisasi sendiri.
 export const config = {
   matcher: [
-    "/((?!api/|_next/static/|_next/image/|favicon\\.ico$|.*\\.(?:svg|png|jpg|jpeg|gif|webp|ico|css|js|woff2?)$).*)",
+    "/((?!api|_next/static|_next/image|favicon.ico|manifest.webmanifest|robots.txt|sitemap.xml|sw.js|icons/|.*\\.(?:png|jpg|jpeg|svg|webp|ico|css|js|map|woff2?)$).*)",
   ],
 };
