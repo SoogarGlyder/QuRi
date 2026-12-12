@@ -3,6 +3,7 @@
  */
 
 export const GAMIFICATION = {
+  EXP_PER_LEVEL: 500,
   EXP: {
     CLASS_ATTENDANCE:      50,
     BASE_CONSULTATION:     10,

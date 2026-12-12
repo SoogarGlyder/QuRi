@@ -35,7 +35,13 @@ const LEGACY_IMPORT_PATTERNS = [
 
 function crossFeaturePattern(feature) {
   return {
-    group: ["@/features/*/**", `!@/features/${feature}/**`, "!@/features/auth/**", "!@/features/*/constants/**"],
+    group: [
+      "@/features/*/**",
+      `!@/features/${feature}/**`,
+      "!@/features/auth/**",
+      "!@/features/*/constants/**",
+      "!@/features/*/server",
+    ],
     message: "Impor lintas fitur hanya lewat barrel (@/features/<fitur>) atau file constants.",
   };
 }

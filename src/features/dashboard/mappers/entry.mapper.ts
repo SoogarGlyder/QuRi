@@ -13,6 +13,7 @@ export function toStudySessionEntry(
 ): StudySessionEntry {
   return {
     _id: row.id,
+    ...(row.scheduleId !== null && { scheduleId: row.scheduleId }),
     sessionType: row.sessionType,
     status: row.status,
     notes: row.notes,

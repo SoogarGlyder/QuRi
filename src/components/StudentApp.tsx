@@ -30,9 +30,19 @@ interface StudentAppProps {
   readonly schedule: readonly ScheduleEntry[];
   readonly todayMaterials: readonly MaterialEntry[];
   readonly missions: readonly MissionEntry[];
+  readonly generatedAt: string;
+  readonly streakDays: number;
 }
 
-export default function StudentApp({ student, history, schedule, todayMaterials, missions }: StudentAppProps) {
+export default function StudentApp({
+  student,
+  history,
+  schedule,
+  todayMaterials,
+  missions,
+  generatedAt,
+  streakDays,
+}: StudentAppProps) {
   const router = useRouter();
   const [activeTab, setActiveTab] = useState<TabType>("home");
   const scanner = useStudentScanner({ history, isScanTabActive: activeTab === "scan" });
@@ -52,13 +62,22 @@ export default function StudentApp({ student, history, schedule, todayMaterials,
             history={history}
             todayMaterials={todayMaterials}
             missions={missions}
+            generatedAt={generatedAt}
+            streakDays={streakDays}
             setTab={setActiveTab}
             setScanMode={scanner.setMode}
             resetScanner={scanner.reset}
           />
         );
       case "class":
-        return <StudentClassTab student={student} schedule={schedule} history={history} />;
+        return (
+          <StudentClassTab
+            student={student}
+            schedule={schedule}
+            history={history}
+            generatedAt={generatedAt}
+          />
+        );
       case "scan":
         return <StudentScanTab scanner={scanner} />;
       case "consul":

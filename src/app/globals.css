@@ -18,8 +18,12 @@
   --shadow-brutal-xl: 8px 8px 0px var(--color-brutal-black);
   --shadow-brutal-yellow: 8px 8px 0px var(--color-brutal-yellow);
   --shadow-brutal-blue: 4px 4px 0px var(--color-brutal-blue);
+  --shadow-brutal-blue-lg: 6px 6px 0px var(--color-brutal-blue);
   --shadow-brutal-green: 4px 4px 0px #16a34a;
+  --shadow-brutal-green-soft: 4px 4px 0px #86efac;
+  --shadow-brutal-green-lg: 6px 6px 0px #22c55e;
   --shadow-brutal-danger: 4px 4px 0px var(--color-brutal-red);
+  --shadow-brutal-red-lg: 6px 6px 0px #ef4444;
 
   --border-width-brutal: 3px;
   --border-width-brutal-lg: 4px;
@@ -88,6 +92,11 @@
 
 @utility brutal-btn {
   @apply border-brutal border-brutal-black shadow-brutal rounded-xl font-black uppercase tracking-wide cursor-pointer transition-all active:shadow-none disabled:cursor-not-allowed disabled:shadow-none;
+}
+
+@utility app-column {
+  max-width: 448px;
+  margin-inline: auto;
 }
 
 @utility z-modal {

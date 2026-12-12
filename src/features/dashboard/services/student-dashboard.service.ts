@@ -12,6 +12,7 @@ import type {
   StudentDashboardDataDTO,
 } from "@/features/dashboard/types/dashboard.type";
 import { ensureDailyMissionsFor, toMissionEntry } from "@/features/gamification";
+import { loadStudentStats } from "@/features/gamification/server";
 import { getStudentLearningMaterials } from "@/features/learning/learning-material.action";
 import { findClassSchedulesInRange, type ScheduleRecord } from "@/features/schedule";
 import { findPersonLabels, findStudentProfileById } from "@/features/users";
@@ -60,6 +61,17 @@ async function loadMissionEntries(student: AuthContext, now: Date): Promise<read
   }
 }
 
+async function loadStreakDays(student: AuthContext, now: Date): Promise<number> {
+  try {
+    const outcome = await loadStudentStats(student, student.userId, now);
+
+    return outcome.status === "ok" ? outcome.data.streak : 0;
+  } catch (error) {
+    logger.error("Failed to load the streak of the dashboard.", { error: serializeError(error) });
+    return 0;
+  }
+}
+
 /** Bulan KALENDER (zona Jakarta). Jadwal hanya dari cabang dan kelas siswa itu. */
 export async function loadStudentDashboard(
   student: AuthContext,
@@ -69,7 +81,7 @@ export async function loadStudentDashboard(
   if (profile === null) return { status: "not_found" };
 
   const range = timeUtil.getStandardMonthRange(now);
-  const [sessions, schedules, materials, missions] = await Promise.all([
+  const [sessions, schedules, materials, missions, streakDays] = await Promise.all([
     findSessionsInRange({
       studentIds: [student.userId],
       branchCodes: buildSessionBranchCodes(student.branchCode),
@@ -88,6 +100,7 @@ export async function loadStudentDashboard(
         }),
     loadTodayMaterials(),
     loadMissionEntries(student, now),
+    loadStreakDays(student, now),
   ]);
 
   const companions = await findPersonLabels(
@@ -106,6 +119,8 @@ export async function loadStudentDashboard(
       schedule: schedules.map(toScheduleEntry),
       todayMaterials: materials,
       missions,
+      generatedAt: now.toISOString(),
+      streakDays,
     },
   };
 }

@@ -32,6 +32,7 @@ export interface CompactPopulatedTeacher {
 
 export interface StudySessionEntry {
   readonly _id: string;
+  readonly scheduleId?: string | undefined;
   readonly sessionType: string;
   readonly status: string;
   readonly notes?: string | null | undefined;
@@ -133,6 +134,10 @@ export interface StudentDashboardDataDTO {
   readonly schedule: readonly ScheduleEntry[];
   readonly todayMaterials: readonly MaterialEntry[];
   readonly missions: readonly MissionEntry[];
+  /** Jam server saat data dibuat. Semua perhitungan "hari ini" di klien memakai nilai ini, bukan jam perangkat. */
+  readonly generatedAt: string;
+  /** Hari beruntun belajar menurut server (aturan yang sama dengan halaman statistik). */
+  readonly streakDays: number;
 }
 
 export interface ConsultationStatsDTO {
